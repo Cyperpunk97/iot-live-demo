@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT Live Demo — Interactive Presentation</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FontAwesome Icons CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <!-- MQTT.js CDN (Standard MQTT over WebSockets) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js"></script>
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* Cartoony Hazard Caution Tape Stripes */
+    .hazard-tape {
+      background: repeating-linear-gradient(
+        -45deg,
+        #facc15,
+        #facc15 14px,
+        #111827 14px,
+        #111827 28px
+      );
+      height: 16px;
+      width: 100%;
+    }
+
+    /* Cartoony Chunky Box Style */
+    .cartoon-hazard-box {
+      border: 4px solid #111827;
+      box-shadow: 6px 6px 0px #111827;
+      animation: cartoonWobble 0.9s infinite ease-in-out;
+    }
+
+    @keyframes cartoonWobble {
+      0%, 100% { transform: rotate(-1deg) scale(1); }
+      50% { transform: rotate(1deg) scale(1.02); }
+    }
+
+    @keyframes spinSlow {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .hazard-spin {
+      display: inline-block;
+      animation: spinSlow 4s linear infinite;
+    }
+
+    /* Raise Hand Command Pulse */
+    @keyframes raiseHandPulse {
+      0%, 100% { background-color: #fef3c7; }
+      50% { background-color: #fde68a; }
+    }
+    .state-raise-hand {
+      animation: raiseHandPulse 0.8s infinite ease-in-out !important;
+    }
+
+    /* Exploit 2: Rapid Blood-Red Flashing Alarm */
+    @keyframes overheatFlash {
+      0%, 100% { background-color: #dc2626; color: #ffffff; }
+      50% { background-color: #7f1d1d; color: #fecaca; }
+    }
+    .state-overheat {
+      animation: overheatFlash 0.5s infinite ease-in-out !important;
+      background-color: #dc2626 !important;
+      color: #ffffff !important;
+    }
+
+    /* Exploit 3: Mirai Botnet Black & Matrix Green */
+    .state-botnet {
+      background-color: #000000 !important;
+      color: #22c55e !important;
+      font-family: monospace !important;
+    }
+
+    /* Smart Light Flash Animations (Green & Blue) */
+    @keyframes flashGreen {
+      0%, 100% { background-color: #f8fafc; }
+      50% { background-color: #4ade80; }
+    }
+    .state-flash-green {
+      animation: flashGreen 0.6s ease-in-out 4;
+    }
+
+    @keyframes flashBlue {
+      0%, 100% { background-color: #f8fafc; }
+      50% { background-color: #60a5fa; }
+    }
+    .state-flash-blue {
+      animation: flashBlue 0.6s ease-in-out 4;
+    }
+
+    /* Active 4-Step IoT Flow Highlight */
+    .step-active {
+      background-color: #e0f2fe !important;
+      border-color: #0284c7 !important;
+      color: #0369a1 !important;
+      transform: scale(1.04);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body id="app-body" class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- SIMPLE TOP NAVBAR                                                     -->
+  <!-- ===================================================================== -->
+  <header class="bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold">
+          <i class="fa-solid fa-wifi"></i>
+        </span>
+        <span class="font-bold text-slate-900">IoT Live Demo</span>
+        <span id="nav-role-badge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+          Login
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs sm:text-sm">
+        <!-- Room Badge -->
+        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+          Room: <strong id="nav-room">IOT-DEMO</strong>
+        </span>
+
+        <!-- Connected Phones Counter -->
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+          <i class="fa-solid fa-mobile-screen mr-1"></i>Devices: <strong id="device-counter">1</strong>
+        </span>
+
+        <!-- MQTT Status -->
+        <span id="mqtt-badge" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+          Connecting...
+        </span>
+
+        <!-- QR Code Button -->
+        <button onclick="toggleQrModal(true)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-medium">
+          <i class="fa-solid fa-qrcode mr-1"></i>QR
+        </button>
+
+        <!-- Logout / Switch Role -->
+        <button id="btn-logout" onclick="logout()" class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium">
+          Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT                                                          -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center">
+
+    <!-- =================================================================== -->
+    <!-- 1. LOGIN & ROLE SELECTION SCREEN (KEYS HIDDEN)                      -->
+    <!-- =================================================================== -->
+    <section id="view-login" class="max-w-md w-full mx-auto bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+      <div class="text-center space-y-1">
+        <h1 class="text-2xl font-bold text-slate-900">Join IoT Presentation</h1>
+        <p class="text-sm text-slate-500">Enter your name to connect your phone as an IoT device.</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <!-- Name Input -->
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Your Name *</label>
+          <input
+            id="input-name"
+            type="text"
+            required
+            placeholder="e.g. Alex"
+            class="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none rounded-xl px-3.5 py-2.5 text-slate-900 font-medium"
+          />
+        </div>
+
+        <!-- Room Code Input -->
+        <div>
+          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Room Code</label>
+          <input
+            id="input-room"
+            type="text"
+            value="IOT-DEMO"
+            onchange="changeRoom(this.value)"
+            class="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none rounded-xl px-3.5 py-2 font-mono font-bold text-slate-800 uppercase"
+          />
+        </div>
+
+        <!-- Special Key Input (Hidden Keys — Optional for Classmates) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold uppercase text-slate-700">
+              <i class="fa-solid fa-key text-amber-500 mr-1"></i>Access Key <span class="text-slate-400 font-normal">(Hosts &amp; Hackers Only)</span>
+            </label>
+          </div>
+          <input
+            id="input-key"
+            type="password"
+            placeholder="Classmates: Leave blank"
+            autocomplete="off"
+            oninput="previewKeyRole(this.value)"
+            class="w-full bg-white border border-slate-300 focus:border-blue-600 focus:outline-none rounded-lg px-3 py-2 text-sm font-mono text-slate-900"
+          />
+          <p id="key-feedback" class="text-xs text-slate-500">
+            Leave blank to join as 📱 <strong>Classmate (IoT Device)</strong>
+          </p>
+        </div>
+
+        <!-- Error Message -->
+        <p id="login-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5 text-center"></p>
+
+        <!-- Submit Button -->
+        <button
+          type="submit"
+          id="btn-login-submit"
+          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-sm transition"
+        >
+          Join as Classmate (IoT Device)
+        </button>
+      </form>
+
+      <!-- Role Summary (No Keys Shown) -->
+      <div class="pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center text-xs text-slate-500">
+        <div class="p-2 rounded-lg bg-slate-50">
+          <div class="text-base">📱</div>
+          <div class="font-semibold text-slate-700">Classmate</div>
+          <div>Name only</div>
+        </div>
+        <div class="p-2 rounded-lg bg-slate-50">
+          <div class="text-base">🎛️</div>
+          <div class="font-semibold text-slate-700">Host</div>
+          <div>Key required</div>
+        </div>
+        <div class="p-2 rounded-lg bg-slate-50">
+          <div class="text-base">💀</div>
+          <div class="font-semibold text-slate-700">Hacker</div>
+          <div>Key required</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 2. CLASSMATE VIEW (THE "IoT DEVICE")                                -->
+    <!-- =================================================================== -->
+    <section id="view-classmate" class="hidden max-w-md w-full mx-auto space-y-4">
+
+      <!-- CARTOONY HAZARDOUS "HACKED" WARNING BANNER -->
+      <div id="hazard-hacked-box" class="hidden cartoon-hazard-box rounded-2xl overflow-hidden bg-yellow-300 text-slate-900">
+        <div class="hazard-tape"></div>
+        <div class="p-4 text-center space-y-1.5">
+          <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-red-600 text-white font-black text-xs uppercase tracking-widest border-2 border-slate-900 shadow-sm">
+            <span class="hazard-spin">☢️</span>
+            <span>STATUS: HACKED!</span>
+            <span class="hazard-spin">☢️</span>
+          </div>
+          <div id="hazard-title" class="text-2xl font-black uppercase tracking-tight text-slate-900 drop-shadow-sm">
+            ⚠️ HAZARDOUS SECURITY BREACH! ⚠️
+          </div>
+          <div id="hazard-detail" class="text-sm font-extrabold bg-slate-900 text-yellow-300 px-3 py-1.5 rounded-xl border-2 border-slate-900 inline-block">
+            Unauthorized Hacker Control Active!
+          </div>
+        </div>
+        <div class="hazard-tape"></div>
+      </div>
+
+      <!-- Dynamic Non-Hack Command / Alert Banner (Host Raise Hand / Attack Blocked) -->
+      <div id="device-banner" class="hidden rounded-2xl p-5 font-bold text-center shadow-md"></div>
+
+      <!-- Main Device Card -->
+      <div id="device-card" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5 text-slate-800">
+        <!-- Header -->
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 gap-2">
+          <div>
+            <span class="text-xs font-mono text-slate-500" id="device-owner-label">Owner: Classmate</span>
+            <h2 class="text-lg font-bold text-slate-900">Smart Thermostat &amp; Hub</h2>
+          </div>
+          <span id="device-conn-pill" class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+            CONNECTED - TLS Secure
+          </span>
+        </div>
+
+        <!-- Big Temperature & Command Display -->
+        <div id="device-screen-box" class="text-center py-4 bg-slate-50 rounded-2xl border border-slate-200">
+          <div id="device-mode" class="text-xs font-bold uppercase tracking-wider text-blue-600">
+            Heating Auto Mode
+          </div>
+          <div id="device-temp" class="text-6xl font-extrabold text-slate-900 my-2 font-mono">
+            22°C
+          </div>
+          <div id="device-subtext" class="text-xs text-slate-500">
+            Status: Normal Operation
+          </div>
+        </div>
+
+        <!-- Classmate Raise Hand Button -->
+        <button
+          onclick="classmateRaiseHand()"
+          class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2"
+        >
+          <span class="text-lg">✋</span>
+          <span>Raise Hand (Send Signal to Host)</span>
+        </button>
+
+        <!-- 4-Step IoT Flow Visualization -->
+        <div>
+          <div class="text-xs font-semibold uppercase text-slate-500 mb-2">
+            4-Step IoT Flow
+          </div>
+          <div class="grid grid-cols-4 gap-2 text-center text-xs">
+            <div id="step-1" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+              <i class="fa-solid fa-microchip text-blue-600 block mb-1"></i>
+              <strong>1. Sensor</strong>
+            </div>
+            <div id="step-2" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+              <i class="fa-solid fa-wifi text-blue-600 block mb-1"></i>
+              <strong>2. Network</strong>
+            </div>
+            <div id="step-3" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+              <i class="fa-solid fa-cloud text-blue-600 block mb-1"></i>
+              <strong>3. Cloud</strong>
+            </div>
+            <div id="step-4" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
+              <i class="fa-solid fa-mobile-screen text-blue-600 block mb-1"></i>
+              <strong>4. User UI</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Security Menu (Credentials & Encryption Status) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-2">
+          <div class="font-bold text-slate-700 uppercase">
+            <i class="fa-solid fa-shield-halved mr-1 text-slate-500"></i>Security Menu (Device Config)
+          </div>
+          <div class="flex justify-between font-mono">
+            <span class="text-slate-500">Credentials:</span>
+            <span id="device-creds" class="font-bold text-amber-700">Username: admin | Password: admin</span>
+          </div>
+          <div class="flex justify-between font-mono">
+            <span class="text-slate-500">Encryption:</span>
+            <span id="device-enc" class="font-bold text-amber-700">Unpatched (Default Auth)</span>
+          </div>
+        </div>
+
+        <div id="device-last-event" class="text-xs text-slate-400 text-center font-mono">
+          Waiting for commands...
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 3. HOST 1 VIEW (LEGITIMATE OWNER DASHBOARD)                         -->
+    <!-- =================================================================== -->
+    <section id="view-host1" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+            🎛️ Host 1 — Legitimate Owner Dashboard
+          </span>
+          <h2 class="text-xl font-bold text-slate-900 mt-1">
+            Welcome, <span id="host1-name">Host</span>
+          </h2>
+        </div>
+        <div class="flex gap-3 text-center text-xs">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2">
+            <div class="text-slate-500">Current Temp</div>
+            <div id="host1-temp-stat" class="text-lg font-bold text-blue-600 font-mono">22°C</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2">
+            <div class="text-slate-500">Security State</div>
+            <div id="host1-sec-stat" class="text-lg font-bold text-amber-600">Unpatched</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Host 1 Cartoony Hazardous Alert when Classroom Devices are Hacked -->
+      <div id="host1-hacked-banner" class="hidden cartoon-hazard-box rounded-2xl overflow-hidden bg-yellow-300 text-slate-900">
+        <div class="hazard-tape"></div>
+        <div class="p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl hazard-spin">☢️</span>
+            <div>
+              <div class="text-xs font-black uppercase bg-red-600 text-white px-2 py-0.5 rounded inline-block border border-slate-900">
+                STATUS: HACKED!
+              </div>
+              <div id="host1-hacked-text" class="text-sm font-black text-slate-900 mt-0.5">
+                ⚠️ Classroom IoT Devices are Compromised! Apply Security Patch or Reset!
+              </div>
+            </div>
+          </div>
+          <button onclick="hostToggleSecurity()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs border-2 border-slate-900 shadow-sm">
+            🛡️ Apply Security Patch Now
+          </button>
+        </div>
+        <div class="hazard-tape"></div>
+      </div>
+
+      <!-- Primary Classroom Command: RAISE HAND -->
+      <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase text-amber-800">Live Classroom Command</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-0.5">✋ Command All Classmates to Raise Hand</h3>
+          <p class="text-xs text-slate-600">Sends an instant "RAISE YOUR HAND!" alert and vibration to every connected phone.</p>
+        </div>
+        <div class="flex gap-2 w-full sm:w-auto shrink-0">
+          <button
+            onclick="hostCommandRaiseHand()"
+            class="flex-1 sm:flex-initial px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition"
+          >
+            ✋ Send "Raise Hand" Command
+          </button>
+          <button
+            onclick="hostSetTemp(22)"
+            class="px-4 py-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-xs transition"
+          >
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Core IoT Action Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <!-- 1. Set Temperature -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h3 class="font-bold text-slate-900">
+            <i class="fa-solid fa-temperature-half text-blue-600 mr-1.5"></i>1. Set Temperature
+          </h3>
+          <p class="text-xs text-slate-500">Updates the temperature display on all connected classmate phones.</p>
+          <div class="flex gap-2">
+            <button onclick="hostSetTemp(19)" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 font-mono font-bold text-sm">
+              19°C
+            </button>
+            <button onclick="hostSetTemp(22)" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-mono font-bold text-sm">
+              22°C (Default)
+            </button>
+            <button onclick="hostSetTemp(25)" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 font-mono font-bold text-sm">
+              25°C
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Trigger Smart Light / Flash -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h3 class="font-bold text-slate-900">
+            <i class="fa-solid fa-lightbulb text-amber-500 mr-1.5"></i>2. Trigger Smart Light / Flash
+          </h3>
+          <p class="text-xs text-slate-500">Flashes classmate screen colors and triggers phone vibration.</p>
+          <div class="flex gap-2">
+            <button onclick="hostFlash('green')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
+              Flash Green
+            </button>
+            <button onclick="hostFlash('blue')" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
+              Flash Blue
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Simulate Telemetry -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h3 class="font-bold text-slate-900">
+            <i class="fa-solid fa-satellite-dish text-purple-600 mr-1.5"></i>3. Simulate Telemetry (4-Step IoT Flow)
+          </h3>
+          <p class="text-xs text-slate-500">Requests live sensor updates and highlights the 4-step IoT flow on all phones.</p>
+          <button onclick="hostSimulateTelemetry()" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm">
+            Request Sensor Telemetry
+          </button>
+        </div>
+
+        <!-- 4. Security Toggle (Phase 3 Remediation) -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <h3 class="font-bold text-slate-900">
+            <i class="fa-solid fa-shield-halved text-emerald-600 mr-1.5"></i>4. Security Patch Toggle
+          </h3>
+          <p class="text-xs text-slate-500">Changes default <code class="font-mono">admin/admin</code> passwords and blocks hacker commands.</p>
+          <button
+            id="btn-patch-toggle"
+            onclick="hostToggleSecurity()"
+            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition"
+          >
+            Apply Security Patch / Change Defaults
+          </button>
+        </div>
+      </div>
+
+      <!-- Simple Activity Log -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="text-xs font-bold uppercase text-slate-500 mb-2">Live Classroom Log</div>
+        <div id="host1-log" class="text-xs font-mono text-slate-600 space-y-1 max-h-28 overflow-y-auto">
+          <div>Ready. Waiting for commands...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 4. HOST 2 VIEW (HACKER TERMINAL)                                    -->
+    <!-- =================================================================== -->
+    <section id="view-hacker" class="hidden space-y-5">
+      <div class="bg-white border-2 border-red-200 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
+            💀 Host 2 — Hacker Terminal
+          </span>
+          <h2 class="text-xl font-bold text-slate-900 mt-1">
+            Attacker: <span id="hacker-name">Hacker</span>
+          </h2>
+        </div>
+        <button onclick="hostSetTemp(22)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+          Reset Phones to 22°C
+        </button>
+      </div>
+
+      <!-- Mitigation Alert Banner (Shown when Host 1 enabled Security Patch) -->
+      <div id="hacker-blocked-alert" class="hidden bg-red-50 border-2 border-red-500 text-red-800 rounded-2xl p-4 text-center font-bold">
+        <i class="fa-solid fa-ban mr-1"></i>
+        ATTACK BLOCKED: ENCRYPTED / DEFAULT PASSWORDS CHANGED
+      </div>
+
+      <!-- Hacker Fake "Raise Hand" Command Injection -->
+      <div class="bg-red-50 border-2 border-red-300 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase text-red-700">Unauthorized Command Injection</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-0.5">✋ Force All Classmates to Raise Hand</h3>
+          <p class="text-xs text-slate-600">Hijacks all connected phones with a hazardous HACKED warning &amp; mandatory "RAISE YOUR HAND NOW!" command.</p>
+        </div>
+        <button
+          onclick="runExploit('raise_hand')"
+          class="w-full sm:w-auto px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-sm transition shrink-0"
+        >
+          ✋ Inject "Raise Hand" Command
+        </button>
+      </div>
+
+      <!-- 3 Exploit Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+        <!-- Exploit 1: Default Credential Attack -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase text-amber-600">Exploit 1</span>
+            <h3 class="font-bold text-slate-900 mt-1">Default Credential Attack</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Logs into devices using factory default credentials (<code class="font-mono font-bold">admin/admin</code>) and triggers a HACKED hazard alert.
+            </p>
+          </div>
+          <button onclick="runExploit('creds')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm">
+            Exploit admin/admin
+          </button>
+        </div>
+
+        <!-- Exploit 2: Command Injection / MITM Overheat -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase text-red-600">Exploit 2</span>
+            <h3 class="font-bold text-slate-900 mt-1">Command Injection / MITM</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Overrides Host 1 and flashes all classmate screens blood-red with <strong class="text-red-600">"CRITICAL OVERHEAT: 99°C"</strong>.
+            </p>
+          </div>
+          <button onclick="runExploit('overheat')" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm">
+            Trigger 99°C Overheat
+          </button>
+        </div>
+
+        <!-- Exploit 3: Mirai Botnet Hijack -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+          <div>
+            <span class="text-xs font-bold uppercase text-emerald-700">Exploit 3</span>
+            <h3 class="font-bold text-slate-900 mt-1">Mirai Botnet Hijack</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Turns all classmate screens black with green matrix text: <strong class="text-emerald-700">"HIJACKED BOTNET NODE #042"</strong>.
+            </p>
+          </div>
+          <button onclick="runExploit('botnet')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-emerald-400 font-mono font-bold text-sm">
+            Launch Botnet Hijack
+          </button>
+        </div>
+      </div>
+
+      <!-- Hacker Log -->
+      <div class="bg-slate-900 text-emerald-400 rounded-2xl p-4 font-mono text-xs">
+        <div class="text-slate-400 mb-1 uppercase font-bold">Terminal Output</div>
+        <div id="hacker-log" class="space-y-1 max-h-28 overflow-y-auto">
+          <div>[*] Connected to room. Ready to launch exploits...</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SIMPLE QR CODE MODAL (NO KEYS SHOWN)                                  -->
+  <!-- ===================================================================== -->
+  <div id="modal-qr" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Scan to Join Classroom</h3>
+        <button onclick="toggleQrModal(false)" class="text-slate-400 hover:text-slate-700">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <img id="qr-img" alt="QR Code" class="w-44 h-44 mx-auto border border-slate-200 rounded-xl p-2" />
+      <div class="text-xs text-slate-600 space-y-1">
+        <div>Room Code: <strong id="qr-room" class="font-mono">IOT-DEMO</strong></div>
+        <div class="text-slate-400">Scan with phone camera, enter your name, and tap Join.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- INLINE JAVASCRIPT                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    // --- Configuration & Secret Keys ---
+    const BROKER_URL = 'wss://broker.hivemq.com:8884/mqtt';
+    const HOST_KEYS = ['satoshi', 'neko'];
+    const HACKER_KEYS = ['androlixyam'];
+    const CLIENT_ID = 'iot_' + Math.random().toString(16).slice(2, 9);
+
+    let roomCode = 'IOT-DEMO';
+    let userName = '';
+    let currentRole = 'login'; // 'login' | 'classmate' | 'host1' | 'hacker'
+    let mqttClient = null;
+    let localBus = null;
+    let seenIds = new Set();
+
+    // Shared Room State
+    let state = {
+      temp: 22,
+      patched: false,
+      isHacked: false,
+      attack: 'none', // 'none' | 'host_raise_hand' | 'raise_hand' | 'creds' | 'overheat' | 'botnet'
+      commandBy: ''
+    };
+
+    // Connected Devices Map
+    const devices = new Map();
+
+    // --- Initialization ---
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('room')) {
+        roomCode = params.get('room').toUpperCase();
+        document.getElementById('input-room').value = roomCode;
+      }
+      connectRoom(roomCode);
+
+      // Heartbeat every 4s for real-time device counter
+      devices.set(CLIENT_ID, Date.now());
+      setInterval(() => {
+        sendPacket('presence', { id: CLIENT_ID, type: 'PING' });
+        const now = Date.now();
+        for (const [id, lastSeen] of devices.entries()) {
+          if (id !== CLIENT_ID && now - lastSeen > 12000) devices.delete(id);
+        }
+        updateCounter();
+      }, 4000);
+    });
+
+    // --- Login & Hidden Special Key Handling ---
+    function previewKeyRole(val) {
+      const key = val.trim().toLowerCase();
+      const fb = document.getElementById('key-feedback');
+      const btn = document.getElementById('btn-login-submit');
+
+      if (!key) {
+        fb.innerHTML = 'Leave blank to join as 📱 <strong>Classmate (IoT Device)</strong>';
+        btn.textContent = 'Join as Classmate (IoT Device)';
+        btn.className = 'w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-sm transition';
+      } else if (HOST_KEYS.includes(key)) {
+        fb.innerHTML = '✅ Host Key Recognized — 🎛️ <strong>Host 1 (Owner)</strong>';
+        btn.textContent = 'Login as Host 1 (Owner)';
+        btn.className = 'w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-sm transition';
+      } else if (HACKER_KEYS.includes(key)) {
+        fb.innerHTML = '✅ Hacker Key Recognized — 💀 <strong>Hacker Terminal</strong>';
+        btn.textContent = 'Login as Hacker Terminal';
+        btn.className = 'w-full bg-slate-900 hover:bg-black text-white font-bold py-3 rounded-xl shadow-sm transition';
+      } else {
+        fb.innerHTML = '🔒 Entering custom access key...';
+        btn.textContent = 'Verify Key & Join';
+        btn.className = 'w-full bg-slate-700 hover:bg-slate-800 text-white font-bold py-3 rounded-xl shadow-sm transition';
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const nameVal = document.getElementById('input-name').value.trim();
+      const keyVal = document.getElementById('input-key').value.trim().toLowerCase();
+      const errEl = document.getElementById('login-error');
+
+      if (!nameVal) return;
+      userName = nameVal;
+      errEl.classList.add('hidden');
+
+      if (!keyVal) {
+        enterRole('classmate');
+      } else if (HOST_KEYS.includes(keyVal)) {
+        enterRole('host1');
+      } else if (HACKER_KEYS.includes(keyVal)) {
+        enterRole('hacker');
+      } else {
+        errEl.textContent = 'Invalid Access Key! Classmates should leave the Access Key field blank.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function enterRole(role) {
+      currentRole = role;
+      ['login', 'classmate', 'host1', 'hacker'].forEach(r => {
+        document.getElementById(`view-${r}`).classList.add('hidden');
+      });
+      document.getElementById(`view-${role}`).classList.remove('hidden');
+
+      const badge = document.getElementById('nav-role-badge');
+      const logoutBtn = document.getElementById('btn-logout');
+
+      if (role === 'login') {
+        badge.textContent = 'Login';
+        logoutBtn.classList.add('hidden');
+        resetBodyStyles();
+      } else {
+        logoutBtn.classList.remove('hidden');
+        if (role === 'classmate') {
+          badge.textContent = `📱 ${userName} (IoT Device)`;
+          document.getElementById('device-owner-label').textContent = `Device Owner: ${userName}`;
+        } else if (role === 'host1') {
+          badge.textContent = `🎛️ ${userName} (Host 1)`;
+          document.getElementById('host1-name').textContent = userName;
+        } else if (role === 'hacker') {
+          badge.textContent = `💀 ${userName} (Hacker)`;
+          document.getElementById('hacker-name').textContent = userName;
+        }
+        renderUI();
+      }
+    }
+
+    function logout() {
+      document.getElementById('input-key').value = '';
+      previewKeyRole('');
+      enterRole('login');
+    }
+
+    // --- MQTT & BroadcastChannel Communication ---
+    function changeRoom(val) {
+      roomCode = (val || 'IOT-DEMO').trim().toUpperCase();
+      connectRoom(roomCode);
+    }
+
+    function connectRoom(room) {
+      document.getElementById('nav-room').textContent = room;
+      document.getElementById('qr-room').textContent = room;
+
+      const joinUrl = `${window.location.href.split('?')[0]}?room=${encodeURIComponent(room)}`;
+      document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(joinUrl)}`;
+
+      // Local tab sync fallback
+      if ('BroadcastChannel' in window) {
+        if (localBus) localBus.close();
+        localBus = new BroadcastChannel(`iot_simple_${room}`);
+        localBus.onmessage = (e) => onPacket(e.data.type, e.data.payload);
+      }
+
+      if (typeof mqtt === 'undefined') return;
+      if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
+
+      mqttClient = mqtt.connect(BROKER_URL, { clientId: CLIENT_ID });
+      mqttClient.on('connect', () => {
+        const mb = document.getElementById('mqtt-badge');
+        mb.textContent = 'MQTT Connected';
+        mb.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200';
+        mqttClient.subscribe(`iot-simple-2026/${room}/#`);
+        sendPacket('presence', { id: CLIENT_ID, type: 'PING' });
+      });
+
+      mqttClient.on('message', (topic, buf) => {
+        try {
+          onPacket(topic.split('/').pop(), JSON.parse(buf.toString()));
+        } catch (e) {}
+      });
+    }
+
+    function sendPacket(type, payload) {
+      const data = { ...payload, msgId: CLIENT_ID + '_' + Date.now() + '_' + Math.random() };
+      onPacket(type, data);
+      if (localBus) localBus.postMessage({ type, payload: data });
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(`iot-simple-2026/${roomCode}/${type}`, JSON.stringify(data));
+      }
+    }
+
+    function onPacket(type, data) {
+      if (!data || !data.msgId || seenIds.has(data.msgId)) return;
+      seenIds.add(data.msgId);
+
+      if (type === 'presence') {
+        devices.set(data.id, Date.now());
+        updateCounter();
+      } else if (type === 'command') {
+        processCommand(data);
+      }
+    }
+
+    function updateCounter() {
+      document.getElementById('device-counter').textContent = Math.max(devices.size, 1);
+    }
+
+    // --- Classmate Action: Raise Hand ---
+    function classmateRaiseHand() {
+      sendPacket('command', { action: 'STUDENT_RAISED_HAND', by: userName || 'Classmate' });
+    }
+
+    // --- Host 1 Actions (Phase 1 & Phase 3) ---
+    function hostCommandRaiseHand() {
+      sendPacket('command', { action: 'RAISE_HAND', by: userName || 'Host 1', role: 'host1' });
+    }
+
+    function hostSetTemp(temp) {
+      sendPacket('command', { action: 'SET_TEMP', temp, by: userName || 'Host 1' });
+    }
+
+    function hostFlash(color) {
+      sendPacket('command', { action: 'FLASH', color, by: userName || 'Host 1' });
+    }
+
+    function hostSimulateTelemetry() {
+      sendPacket('command', { action: 'TELEMETRY', by: userName || 'Host 1' });
+    }
+
+    function hostToggleSecurity() {
+      sendPacket('command', { action: 'TOGGLE_PATCH', patched: !state.patched, by: userName || 'Host 1' });
+    }
+
+    // --- Host 2 Hacker Actions (Phase 2) ---
+    function runExploit(exploitType) {
+      sendPacket('command', { action: 'EXPLOIT', exploitType, by: userName || 'Hacker' });
+    }
+
+    // --- Central Command Processor ---
+    function processCommand(cmd) {
+      animateIoTSteps();
+
+      if (cmd.action === 'RAISE_HAND') {
+        state.isHacked = false;
+        state.attack = 'host_raise_hand';
+        state.commandBy = cmd.by;
+        vibrate([150, 80, 150]);
+        logEvent(`✋ Host (${cmd.by}) commanded everyone to RAISE HAND!`);
+        renderUI();
+      }
+
+      else if (cmd.action === 'STUDENT_RAISED_HAND') {
+        vibrate(50);
+        logEvent(`✋ Classmate "${cmd.by}" raised their hand!`);
+        logHacker(`[SNIFFER] Classmate "${cmd.by}" sent Raise Hand signal.`);
+      }
+
+      else if (cmd.action === 'SET_TEMP') {
+        state.temp = cmd.temp;
+        state.isHacked = false;
+        state.attack = 'none';
+        vibrate(50);
+        logEvent(`Host (${cmd.by}) set temperature to ${cmd.temp}°C`);
+        renderUI();
+      }
+
+      else if (cmd.action === 'FLASH') {
+        vibrate([100, 50, 100]);
+        logEvent(`Host (${cmd.by}) flashed smart light (${cmd.color})`);
+        if (currentRole === 'classmate') {
+          const body = document.getElementById('app-body');
+          body.classList.remove('state-flash-green', 'state-flash-blue');
+          void body.offsetWidth;
+          body.classList.add(cmd.color === 'green' ? 'state-flash-green' : 'state-flash-blue');
+        }
+      }
+
+      else if (cmd.action === 'TELEMETRY') {
+        vibrate(40);
+        logEvent(`Telemetry synced: Sensor -> Network -> Cloud -> UI (${state.temp}°C)`);
+      }
+
+      else if (cmd.action === 'TOGGLE_PATCH') {
+        state.patched = cmd.patched;
+        if (state.patched) {
+          state.isHacked = false;
+          state.attack = 'none';
+          if (state.temp > 40) state.temp = 22;
+          logEvent(`Security Patch ENABLED by ${cmd.by}. Default passwords changed!`);
+          logHacker(`[!] Target patched security & disabled default admin/admin.`);
+        } else {
+          logEvent(`Security Patch DISABLED. Devices vulnerable.`);
+        }
+        renderUI();
+      }
+
+      else if (cmd.action === 'EXPLOIT') {
+        // Phase 3 Check: Block if security patch is enabled
+        if (state.patched) {
+          vibrate([40, 40]);
+          showBlockedAlert();
+          return;
+        }
+
+        // Phase 2: Execute Exploit on Vulnerable Devices -> Mark as HACKED!
+        state.isHacked = true;
+        state.attack = cmd.exploitType;
+        state.commandBy = cmd.by;
+
+        if (cmd.exploitType === 'raise_hand') {
+          vibrate([200, 80, 200, 80, 200]);
+          logEvent(`☢️ HACKED! Unauthorized "RAISE YOUR HAND" command injected!`);
+          logHacker(`[+] HACKED! Injected "RAISE YOUR HAND" command to all connected phones!`);
+        } else if (cmd.exploitType === 'creds') {
+          vibrate([150, 70, 150]);
+          logEvent(`☢️ HACKED! Attacker logged in with default admin/admin!`);
+          logHacker(`[+] Exploit 1 Success: Device HACKED via default admin/admin.`);
+        } else if (cmd.exploitType === 'overheat') {
+          state.temp = 99;
+          vibrate([250, 100, 250, 100, 250]);
+          logEvent(`☢️ HACKED! ALARM: CRITICAL OVERHEAT: 99°C!`);
+          logHacker(`[+] Exploit 2 Success: Forced CRITICAL OVERHEAT: 99°C.`);
+        } else if (cmd.exploitType === 'botnet') {
+          vibrate([300, 100, 300]);
+          logEvent(`☢️ HACKED! HIJACKED BOTNET NODE #042`);
+          logHacker(`[+] Exploit 3 Success: Enlisted devices into Mirai Botnet.`);
+        }
+        renderUI();
+      }
+    }
+
+    function showBlockedAlert() {
+      const msg = 'ATTACK BLOCKED: ENCRYPTED / DEFAULT PASSWORDS CHANGED';
+      logEvent(msg);
+      logHacker(`[-] ${msg}`);
+
+      document.getElementById('hacker-blocked-alert').classList.remove('hidden');
+
+      const hazardBox = document.getElementById('hazard-hacked-box');
+      hazardBox.classList.add('hidden');
+
+      const banner = document.getElementById('device-banner');
+      banner.className = 'rounded-2xl p-4 font-bold text-center shadow-md bg-emerald-600 text-white border-2 border-emerald-800';
+      banner.textContent = `🛡️ ${msg}`;
+      banner.classList.remove('hidden');
+    }
+
+    // --- UI Rendering ---
+    function resetBodyStyles() {
+      document.getElementById('app-body').classList.remove(
+        'state-raise-hand', 'state-overheat', 'state-botnet', 'state-flash-green', 'state-flash-blue'
+      );
+    }
+
+    function renderUI() {
+      resetBodyStyles();
+      const body = document.getElementById('app-body');
+      const hazardBox = document.getElementById('hazard-hacked-box');
+      const hazardTitle = document.getElementById('hazard-title');
+      const hazardDetail = document.getElementById('hazard-detail');
+      const banner = document.getElementById('device-banner');
+      const card = document.getElementById('device-card');
+      const connPill = document.getElementById('device-conn-pill');
+      const screenBox = document.getElementById('device-screen-box');
+
+      // 1. Update Classmate Device View
+      document.getElementById('device-temp').textContent = `${state.temp}°C`;
+      document.getElementById('device-creds').textContent = state.patched
+        ? 'Username: admin_sec | Password: •••••••• (Changed)'
+        : 'Username: admin | Password: admin';
+      document.getElementById('device-creds').className = state.patched ? 'font-bold text-emerald-700' : 'font-bold text-amber-700';
+
+      document.getElementById('device-enc').textContent = state.patched
+        ? 'TLS Encrypted & Patched'
+        : 'Unpatched (Default Auth)';
+      document.getElementById('device-enc').className = state.patched ? 'font-bold text-emerald-700' : 'font-bold text-amber-700';
+
+      // Default unhacked styling
+      hazardBox.classList.add('hidden');
+      banner.classList.add('hidden');
+      card.className = 'bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5 text-slate-800';
+      screenBox.className = 'text-center py-4 bg-slate-50 rounded-2xl border border-slate-200';
+      connPill.textContent = 'CONNECTED - TLS Secure';
+      connPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0';
+      document.getElementById('device-mode').textContent = 'Heating Auto Mode';
+      document.getElementById('device-mode').className = 'text-xs font-bold uppercase tracking-wider text-blue-600';
+      document.getElementById('device-subtext').textContent = 'Status: Normal Operation';
+      document.getElementById('device-subtext').className = 'text-xs text-slate-500';
+
+      // Legitimate Host 1 "Raise Hand" Command
+      if (state.attack === 'host_raise_hand') {
+        if (currentRole === 'classmate') body.classList.add('state-raise-hand');
+        banner.className = 'rounded-2xl p-6 font-black text-2xl text-center shadow-lg bg-amber-500 text-white border-2 border-amber-600 animate-bounce';
+        banner.textContent = '✋ RAISE YOUR HAND NOW!';
+        banner.classList.remove('hidden');
+        document.getElementById('device-mode').textContent = 'HOST COMMAND RECEIVED';
+        document.getElementById('device-temp').textContent = '✋';
+        document.getElementById('device-subtext').textContent = 'Please raise your hand in class!';
+      }
+
+      // HACKED STATES — Show Cartoony Hazardous Warning & HACKED Status!
+      if (state.isHacked) {
+        hazardBox.classList.remove('hidden');
+
+        // Set Device Status Pill to Cartoony Hazardous "HACKED"
+        connPill.innerHTML = '☢️ STATUS: HACKED! ⚠️';
+        connPill.className = 'text-xs font-black px-3 py-1 rounded-full bg-yellow-300 text-slate-900 border-2 border-slate-900 shadow-[2px_2px_0px_#111827] animate-pulse shrink-0';
+
+        // Highlight screen box with hazard border
+        screenBox.className = 'text-center py-4 bg-yellow-50 rounded-2xl border-4 border-slate-900 shadow-[4px_4px_0px_#111827]';
+        document.getElementById('device-mode').className = 'text-xs font-black uppercase tracking-wider text-red-600';
+        document.getElementById('device-subtext').className = 'text-xs font-extrabold text-red-700';
+
+        if (state.attack === 'raise_hand') {
+          if (currentRole === 'classmate') body.classList.add('state-raise-hand');
+          hazardTitle.textContent = '✋ RAISE YOUR HAND NOW! ✋';
+          hazardDetail.textContent = '☢️ HACKED COMMAND INJECTION — OBEY THE HACKER!';
+          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED (COMMAND INJECTED)';
+          document.getElementById('device-temp').textContent = '✋';
+          document.getElementById('device-subtext').textContent = '⚠️ HACKED: Mandatory Raise Hand Triggered!';
+        } else if (state.attack === 'creds') {
+          hazardTitle.textContent = '⚠️ HAZARD: DEVICE HACKED! ⚠️';
+          hazardDetail.textContent = 'BREACHED: Default Credentials (admin/admin) Exploited!';
+          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED (ADMIN/ADMIN BREACH)';
+          document.getElementById('device-temp').textContent = '☢️';
+          document.getElementById('device-subtext').textContent = '⚠️ DANGER: Hacker Logged In via Default Password!';
+        } else if (state.attack === 'overheat') {
+          if (currentRole === 'classmate') body.classList.add('state-overheat');
+          hazardTitle.textContent = '🔥 CRITICAL OVERHEAT: 99°C 🔥';
+          hazardDetail.textContent = '☢️ HAZARD WARNING: THERMOSTAT HACKED TO MAXIMUM!';
+          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED — CRITICAL OVERHEAT: 99°C';
+          document.getElementById('device-subtext').textContent = '⚠️ HAZARDOUS OVERHEAT! Heating Locked at 99°C!';
+        } else if (state.attack === 'botnet') {
+          if (currentRole === 'classmate') body.classList.add('state-botnet');
+          card.className = 'bg-black border-4 border-emerald-500 rounded-2xl p-6 shadow-lg space-y-5 text-emerald-400 font-mono';
+          screenBox.className = 'text-center py-4 bg-zinc-950 rounded-2xl border-2 border-emerald-500';
+          hazardTitle.textContent = '💀 HIJACKED BOTNET NODE #042 💀';
+          hazardDetail.textContent = '☣️ BIOHAZARD: ENLISTED IN MIRAI DDOS SWARM!';
+          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED — HIJACKED BOTNET NODE #042';
+          document.getElementById('device-mode').className = 'text-xs font-black uppercase tracking-wider text-emerald-400';
+          document.getElementById('device-temp').className = 'text-5xl font-extrabold text-emerald-400 my-2 font-mono';
+          document.getElementById('device-temp').textContent = 'BOT#042';
+          document.getElementById('device-subtext').className = 'text-xs font-bold text-emerald-500';
+          document.getElementById('device-subtext').textContent = '⚠️ HACKED: Sending DDoS packets to target...';
+        }
+      } else {
+        document.getElementById('device-temp').className = 'text-6xl font-extrabold text-slate-900 my-2 font-mono';
+      }
+
+      // 2. Update Host 1 View
+      document.getElementById('host1-temp-stat').textContent = `${state.temp}°C`;
+      const secStat = document.getElementById('host1-sec-stat');
+      const patchBtn = document.getElementById('btn-patch-toggle');
+      const host1HackedBanner = document.getElementById('host1-hacked-banner');
+
+      if (state.patched) {
+        host1HackedBanner.classList.add('hidden');
+        secStat.textContent = 'Patched & Secure';
+        secStat.className = 'text-lg font-bold text-emerald-600';
+        patchBtn.textContent = 'Security Patch Active (Click to Disable)';
+        patchBtn.className = 'w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-sm transition';
+      } else if (state.isHacked) {
+        host1HackedBanner.classList.remove('hidden');
+        secStat.textContent = '☢️ HACKED!';
+        secStat.className = 'text-lg font-black text-red-600 animate-pulse';
+        patchBtn.textContent = 'Apply Security Patch / Change Defaults';
+        patchBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition';
+      } else {
+        host1HackedBanner.classList.add('hidden');
+        secStat.textContent = 'Unpatched';
+        secStat.className = 'text-lg font-bold text-amber-600';
+        patchBtn.textContent = 'Apply Security Patch / Change Defaults';
+        patchBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition';
+        document.getElementById('hacker-blocked-alert').classList.add('hidden');
+      }
+    }
+
+    // --- Helpers ---
+    function animateIoTSteps() {
+      const ids = ['step-1', 'step-2', 'step-3', 'step-4'];
+      ids.forEach((id, i) => {
+        setTimeout(() => {
+          ids.forEach(x => document.getElementById(x).classList.remove('step-active'));
+          document.getElementById(id).classList.add('step-active');
+        }, i * 220);
+      });
+      setTimeout(() => {
+        ids.forEach(x => document.getElementById(x).classList.remove('step-active'));
+      }, 1100);
+    }
+
+    function vibrate(pattern) {
+      if ('vibrate' in navigator) {
+        try { navigator.vibrate(pattern); } catch (e) {}
+      }
+    }
+
+    function logEvent(msg) {
+      document.getElementById('device-last-event').textContent = msg;
+      const box = document.getElementById('host1-log');
+      const div = document.createElement('div');
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.prepend(div);
+    }
+
+    function logHacker(msg) {
+      const box = document.getElementById('hacker-log');
+      const div = document.createElement('div');
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function toggleQrModal(show) {
+      document.getElementById('modal-qr').classList.toggle('hidden', !show);
+    }
+  </script>
+</body>
+</html>
