@@ -1,1125 +1,1680 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IoT Live Demo — Interactive Presentation</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1430">
+<title>IoT Live Demo: your phone is the device</title>
+<meta name="description" content="A live classroom demo: every phone becomes an IoT thermostat, then gets hacked by an intruder, then Houdini kicks the intruder out.">
+<link rel="preload" href="vendor/fonts/chakra-petch-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* ---------- Fonts (vendored: works offline, no CDN) ---------- */
+@font-face{font-family:"Rye";font-weight:400;font-style:normal;font-display:swap;src:url(vendor/fonts/rye-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:400;font-style:normal;font-display:swap;src:url(vendor/fonts/chakra-petch-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:500;font-style:normal;font-display:swap;src:url(vendor/fonts/chakra-petch-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:600;font-style:normal;font-display:swap;src:url(vendor/fonts/chakra-petch-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Chakra Petch";font-weight:700;font-style:normal;font-display:swap;src:url(vendor/fonts/chakra-petch-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url(vendor/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-style:normal;font-display:swap;src:url(vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+/* ---------- Tokens: the whole UI re-themes with the demo's phase ---------- */
+:root{
+  --f-ui:"Chakra Petch",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ok:#3ddc97; --warn:#ffd400; --bad:#ff4d5e; --info:#5cc8ff;
+  /* phase: normal */
+  --bg:#0a1430; --bg2:#12306b; --panel:#101f48; --panel2:#17306a; --line:#2a4a8f;
+  --ink:#eaf2ff; --mute:#93abd8; --accent:#5cc8ff; --accent-ink:#04202f;
+  --device:#eef2f7; --device-ink:#0f172a; --device-mute:#5b6b86; --dial:#2563eb;
+}
+body[data-phase="attack"]{
+  --bg:#140a06; --bg2:#3a1a08; --panel:#21120a; --panel2:#33190c; --line:#7a4a12;
+  --ink:#fff3d6; --mute:#d1a766; --accent:#ffd400; --accent-ink:#1a1300; --dial:#e11d48;
+}
+body[data-phase="defended"]{
+  --bg:#04180f; --bg2:#0b4a35; --panel:#0a2a1f; --panel2:#0f3d2d; --line:#1f7a58;
+  --ink:#e6fff4; --mute:#8fd6b9; --accent:#3ddc97; --accent-ink:#04231a; --dial:#16a34a;
+}
 
-  <!-- FontAwesome Icons CDN -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;
+  font-family:var(--f-ui);font-size:15px;line-height:1.45;color:var(--ink);
+  background:radial-gradient(1100px 560px at 85% -12%,var(--bg2),transparent 62%),var(--bg);
+  transition:background-color .7s ease,color .4s ease;
+}
+body::before{ /* blueprint grid */
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:48px 48px;opacity:.16;
+  -webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%);
+}
+h1,h2,h3,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+.mono{font-family:var(--f-mono)}
+.tiny{font-size:12px}
+.mute{color:var(--mute)}
 
-  <!-- MQTT.js CDN (Standard MQTT over WebSockets) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js"></script>
+/* ---------- Top bar ---------- */
+.topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1480px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:.2px}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;transition:background .6s}
+.logo svg{width:18px;height:18px}
+.top-right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;background:color-mix(in srgb,var(--panel) 70%,transparent);white-space:nowrap}
+.chip b{font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.tape{height:8px;background:repeating-linear-gradient(-45deg,#ffd400 0 12px,#111 12px 24px);display:none}
+body[data-phase="attack"] .topbar .tape{display:block}
+/* classmates never need the projector tools */
+body[data-role="classmate"] .topbar [data-act="qr"],
+body[data-role="classmate"] .topbar [data-act="fullscreen"]{display:none}
 
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      transition: background-color 0.3s ease, color 0.3s ease;
-    }
+/* ---------- Buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-weight:600;transition:transform .08s,background .2s,border-color .2s}
+.btn:hover{border-color:var(--accent)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:8px}
+.btn.lg{padding:14px 18px;font-size:16px;border-radius:12px}
+.btn.block{display:flex;width:100%}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn.good{background:#16a34a;border-color:transparent;color:#fff}
+.btn.danger{background:#e11d48;border-color:transparent;color:#fff}
+.btn.amber{background:#f59e0b;border-color:transparent;color:#1c1100}
+.btn.dark{background:#05080f;border-color:#0b1220;color:#fff}
 
-    /* Cartoony Hazard Caution Tape Stripes */
-    .hazard-tape {
-      background: repeating-linear-gradient(
-        -45deg,
-        #facc15,
-        #facc15 14px,
-        #111827 14px,
-        #111827 28px
-      );
-      height: 16px;
-      width: 100%;
-    }
+/* ---------- Layout ---------- */
+main{position:relative;z-index:1;flex:1;width:100%;max-width:1480px;margin:0 auto;padding:18px 16px 40px}
+.view{animation:viewIn .35s ease both}
+@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;transition:background .6s,border-color .6s}
+.panel>h3{font-size:14.5px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel>h3 small{font-weight:400;color:var(--mute);font-size:12px}
+.stack{display:grid;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row>.btn{flex:1 1 auto}
+.err{color:#ffd1d6;background:#4a0f1a;border:1px solid #9b2236;border-radius:8px;padding:8px 10px;font-size:13px}
 
-    /* Cartoony Chunky Box Style */
-    .cartoon-hazard-box {
-      border: 4px solid #111827;
-      box-shadow: 6px 6px 0px #111827;
-      animation: cartoonWobble 0.9s infinite ease-in-out;
-    }
+/* ---------- Login ---------- */
+.login{max-width:980px;margin:6vh auto 0;display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:center}
+.hero h1{font-size:clamp(34px,6.2vw,64px);line-height:1.02;font-weight:700;letter-spacing:-.5px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{margin-top:16px;color:var(--mute);max-width:46ch;font-size:16.5px}
+.login>*{min-width:0}
+.hero .pulse-line{display:block;margin-top:26px;width:100%;max-width:420px;height:auto;aspect-ratio:420/54}
+.hero .pulse-line path{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:600;stroke-dashoffset:600;animation:draw 2.4s .2s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.join{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;display:grid;gap:14px}
+.join label{display:grid;gap:6px;font-size:13px;color:var(--mute);font-weight:500}
+.join input{background:color-mix(in srgb,var(--bg) 70%,#000);border:1px solid var(--line);border-radius:9px;padding:11px 12px;color:var(--ink);font-size:16px;width:100%}
+.join input:focus{border-color:var(--accent);outline:none}
+.keybox{border:1px dashed var(--line);border-radius:9px;padding:9px 12px;font-size:13px;color:var(--mute)}
+.keybox summary{cursor:pointer}
+.keybox input{margin-top:10px}
+.role-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12.5px;color:var(--mute)}
+.role-tiles div{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.role-tiles b{display:block;color:var(--ink);font-size:13px}
+.fine{font-size:12px;color:var(--mute);margin-top:4px}
 
-    @keyframes cartoonWobble {
-      0%, 100% { transform: rotate(-1deg) scale(1); }
-      50% { transform: rotate(1deg) scale(1.02); }
-    }
+/* ---------- Phone: the "device" ---------- */
+.phone{max-width:440px;margin:0 auto;display:grid;gap:14px}
+.device{background:var(--device);color:var(--device-ink);border-radius:30px;padding:20px 20px 18px;box-shadow:0 22px 50px -18px #000c,inset 0 -3px 0 #c9d3e2;display:grid;gap:16px;transition:background .5s,color .5s}
+.device-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.device-head small{color:var(--device-mute);font-size:12.5px}
+.device-head h2{font-size:19px;font-weight:700}
+.pill{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.pill.ok{background:#dcfce7;color:#166534;border-color:#86efac}
+.pill.bad{background:#ffd400;color:#111;border:2px solid #111;box-shadow:2px 2px 0 #111;animation:pulse .9s infinite}
+.pill.safe{background:#d1fae5;color:#065f46;border-color:#6ee7b7}
+@keyframes pulse{50%{transform:scale(1.05)}}
+.dial-wrap{position:relative;width:min(100%,260px);margin:0 auto;aspect-ratio:1}
+.dial-wrap svg{width:100%;height:100%;display:block}
+.dial-track,.dial-val{fill:none;stroke-width:14;stroke-linecap:round}
+.dial-track{stroke:#d3dbe8}
+.dial-val{stroke:var(--dial);transition:stroke-dasharray .6s ease,stroke .4s}
+.dial-center{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:2px;padding:0 34px}
+.dial-mode{font-size:11.5px;font-weight:700;color:var(--device-mute);letter-spacing:.3px}
+.dial-temp{font-size:58px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.dial-sub{font-size:12px;color:var(--device-mute)}
+.device .btn.amber{box-shadow:0 3px 0 #b45309}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:relative}
+.flow-node{position:relative;border:1.5px solid #cfd8e6;border-radius:12px;padding:9px 4px 7px;text-align:center;font-size:12px;font-weight:600;background:#f7f9fc;transition:all .2s}
+.flow-node svg{width:20px;height:20px;display:block;margin:0 auto 3px;color:#2563eb}
+.flow-node.on{background:#dbeafe;border-color:#2563eb;color:#1e40af;transform:translateY(-3px)}
+.flow-note{font-size:11.5px;color:var(--device-mute);min-height:2.6em;font-family:var(--f-mono)}
+.secbox{border:1px solid #d8e0ed;border-radius:14px;padding:10px 12px;display:grid;gap:6px;font-size:12.5px;background:#f7f9fc}
+.secbox h4{margin:0 0 2px;font-size:12.5px;font-weight:700}
+.secrow{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.secrow span:first-child{color:var(--device-mute)}
+.secrow span:last-child{font-family:var(--f-mono);font-weight:500;text-align:right;font-size:12px}
+.secrow .bad{color:#b45309} .secrow .good{color:#047857}
+.card{background:#fff;border:1px solid #d8e0ed;border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.card h4{margin:0;font-size:14px}
+.opt{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1.5px solid #cfd8e6;background:#fff;color:inherit;font-weight:500}
+.opt:hover:not(:disabled){border-color:#2563eb}
+.opt.sel{border-color:#2563eb;background:#dbeafe}
+.opt.right{border-color:#16a34a;background:#dcfce7}
+.opt.wrong{border-color:#e11d48;background:#ffe4e6}
+.opt:disabled{cursor:default}
+.why{font-size:13px;color:#334155}
+.inspector{font-size:12.5px;color:var(--device-mute)}
+.inspector summary{cursor:pointer;font-weight:600}
+.pk{font-family:var(--f-mono);font-size:11.5px;border-top:1px solid #e1e8f3;padding:6px 0;overflow-wrap:anywhere;color:#334155}
+.pk b{color:#0f172a}
+.pk .okc{color:#047857} .pk .badc{color:#be123c}
+.last-event{text-align:center;font-family:var(--f-mono);font-size:11.5px;color:var(--device-mute);min-height:1.5em}
 
-    @keyframes spinSlow {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-    .hazard-spin {
-      display: inline-block;
-      animation: spinSlow 4s linear infinite;
-    }
+/* hazard banner (cartoon caution tape, carried over from the original) */
+.hazard{border:4px solid #111;border-radius:16px;overflow:hidden;background:#ffd400;color:#111;box-shadow:6px 6px 0 #111;animation:wobble .9s infinite ease-in-out}
+.hazard .hz-tape{height:14px;background:repeating-linear-gradient(-45deg,#ffd400 0 14px,#111 14px 28px)}
+.hazard .hz-body{padding:12px 14px;text-align:center;display:grid;gap:6px;justify-items:center}
+.hz-badge{display:inline-flex;gap:8px;align-items:center;background:#e11d48;color:#fff;border:2px solid #111;border-radius:999px;padding:1px 12px;font-weight:700;font-size:12.5px}
+.hz-badge .spin{display:inline-block;animation:spin 4s linear infinite}
+.hz-title{font-size:23px;font-weight:700;line-height:1.1}
+.hz-detail{font-size:13px;font-weight:600;background:#111;color:#ffd400;padding:5px 11px;border-radius:10px}
+.hazard.host{animation:none} /* the Houdini button lives in here: it must hold still */
+.hazard.host .hz-body{grid-auto-flow:column;justify-content:space-between;text-align:left;justify-items:start;align-items:center;gap:14px}
+@keyframes wobble{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg) scale(1.01)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.banner{border-radius:16px;padding:14px;text-align:center;font-weight:700;border:2px solid transparent}
+.banner.hand{background:#f59e0b;color:#fff;border-color:#b45309;font-size:24px;animation:bounce .7s infinite}
+.banner.blocked{background:#16a34a;color:#fff;border-color:#14532d}
+@keyframes bounce{50%{transform:translateY(-5px)}}
 
-    /* Raise Hand Command Pulse */
-    @keyframes raiseHandPulse {
-      0%, 100% { background-color: #fef3c7; }
-      50% { background-color: #fde68a; }
-    }
-    .state-raise-hand {
-      animation: raiseHandPulse 0.8s infinite ease-in-out !important;
-    }
+/* full-screen effects on classmate phones */
+body.fx-hand{animation:fxHand .8s infinite ease-in-out}
+@keyframes fxHand{50%{background-color:#78490a}}
+body.fx-overheat{animation:fxHeat .5s infinite ease-in-out}
+@keyframes fxHeat{0%,100%{background-color:#dc2626}50%{background-color:#7f1d1d}}
+body.fx-botnet{background:#000!important;color:#22c55e;font-family:var(--f-mono)}
+body.fx-green{animation:fxGreen .6s ease-in-out 4}
+@keyframes fxGreen{50%{background-color:#16a34a}}
+body.fx-blue{animation:fxBlue .6s ease-in-out 4}
+@keyframes fxBlue{50%{background-color:#2563eb}}
+body.fx-botnet .device{background:#030a05;color:#22c55e;border:3px solid #22c55e}
+body.fx-botnet .dial-mode,body.fx-botnet .dial-sub,body.fx-botnet .device-head small{color:#16a34a}
+body.fx-botnet .secbox,body.fx-botnet .flow-node,body.fx-botnet .card{background:#06130a;border-color:#166534;color:#22c55e}
+body.shake .device{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
 
-    /* Exploit 2: Rapid Blood-Red Flashing Alarm */
-    @keyframes overheatFlash {
-      0%, 100% { background-color: #dc2626; color: #ffffff; }
-      50% { background-color: #7f1d1d; color: #fecaca; }
-    }
-    .state-overheat {
-      animation: overheatFlash 0.5s infinite ease-in-out !important;
-      background-color: #dc2626 !important;
-      color: #ffffff !important;
-    }
+/* ---------- Host command center ---------- */
+.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.phase{padding:11px 14px;display:flex;align-items:center;gap:12px;background:var(--panel);border-right:1px solid var(--line);opacity:.55;transition:all .5s}
+.phase:last-child{border-right:0}
+.phase .n{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--mute);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.phase b{display:block;font-size:15px}
+.phase small{color:var(--mute);font-size:12px}
+.phase.now{opacity:1;background:var(--panel2)}
+.phase.now .n{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+.stat small{display:block;color:var(--mute);font-size:12px}
+.stat b{font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums;font-weight:700}
+.stat b i{font-style:normal;font-size:13px;color:var(--mute);font-weight:500;margin-left:3px}
+.host-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:14px;align-items:start}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;min-height:90px}
+.tile{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:10px 11px;display:grid;gap:6px;transition:background .4s,border-color .4s,transform .3s}
+.tile.sim{border-style:dashed}
+.tile .t1{display:flex;align-items:center;gap:8px}
+.tile .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .t2{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);font-family:var(--f-mono)}
+.tile .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:22px;flex:none;background:color-mix(in srgb,var(--accent) 14%,var(--panel));box-shadow:0 0 0 2px var(--accent);transition:box-shadow .4s,background .4s}
+.tile.pop{animation:pop .6s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes pop{from{transform:scale(.4) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+.tile[data-st="hacked"]{background:#ffd400;color:#111;border:2px solid #111;box-shadow:3px 3px 0 #111;animation:wobble .9s infinite}
+.tile[data-st="hacked"] .t2{color:#333}
+.tile[data-st="hacked"] .av{background:#fff;box-shadow:0 0 0 3px #e11d48}
+.tile[data-st="secure"]{border-color:var(--ok)}
+.tile[data-st="secure"] .av{box-shadow:0 0 0 2px var(--ok)}
+.tile.hand{box-shadow:0 0 0 3px var(--warn)}
+.tile .simtag{position:absolute;top:5px;right:7px;font-size:10px;color:var(--mute);font-family:var(--f-mono)}
+.empty{color:var(--mute);font-size:13.5px;padding:18px 4px;grid-column:1/-1}
+.cmds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cmd{display:grid;gap:8px;align-content:start}
+.cmd h4{margin:0;font-size:14px}
+.cmd p{font-size:12.5px;color:var(--mute)}
+.log{font-family:var(--f-mono);font-size:12px;max-height:210px;overflow:auto;display:grid;gap:3px;color:var(--mute)}
+.log div{border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);padding-bottom:3px}
+.log .good{color:var(--ok)} .log .bad{color:var(--bad)} .log .warn{color:var(--warn)}
+.hands{display:grid;gap:5px;font-size:13.5px;max-height:150px;overflow:auto}
+.hands div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);padding-bottom:3px}
+.bars{display:grid;gap:8px;margin:10px 0}
+.bar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px}
+.bar .track{grid-column:1/-1;height:10px;background:color-mix(in srgb,var(--bg) 60%,#000);border-radius:6px;overflow:hidden}
+.bar .fill{height:100%;background:var(--accent);width:0;transition:width .4s}
+.bar.right .fill{background:var(--ok)}
+.notes{font-size:13.5px;color:var(--mute);display:grid;gap:8px}
+.notes b{color:var(--ink)}
+.notes ol{margin:0;padding-left:18px;display:grid;gap:6px}
+details.panel>summary{cursor:pointer;font-weight:700;font-size:14.5px}
+details.panel[open]>summary{margin-bottom:10px}
 
-    /* Exploit 3: Mirai Botnet Black & Matrix Green */
-    .state-botnet {
-      background-color: #000000 !important;
-      color: #22c55e !important;
-      font-family: monospace !important;
-    }
+/* ---------- Hacker terminal ---------- */
+.hk-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:14px;align-items:start}
+.term{background:#03060c;border:1px solid #1d3b2a;border-radius:6px;color:#8de9a0;font-family:var(--f-mono);font-size:12.5px;line-height:1.55;padding:12px 14px;height:340px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .dim{color:#5d7a69} .term .bad{color:#ff6b7a} .term .ok{color:#7dffa0} .term .warn{color:#ffd400}
+.term::after{content:"▍";animation:blink 1s steps(2) infinite;color:#7dffa0}
+@keyframes blink{50%{opacity:0}}
+.exploits{display:grid;gap:10px}
+.exploit{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel2)}
+.exploit h4{margin:0;font-size:14px}
+.exploit p{font-size:12.5px;color:var(--mute)}
+.sniff{font-family:var(--f-mono);font-size:11.5px;max-height:300px;overflow:auto;display:grid;gap:4px}
+.sniff div{border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);padding-bottom:4px;overflow-wrap:anywhere;color:var(--mute)}
+.sniff b{color:var(--ink)}
+.blockedbar{background:#16a34a;color:#fff;border:3px solid #052e16;border-radius:10px;padding:12px;text-align:center;font-weight:700;font-size:18px}
 
-    /* Smart Light Flash Animations (Green & Blue) */
-    @keyframes flashGreen {
-      0%, 100% { background-color: #f8fafc; }
-      50% { background-color: #4ade80; }
-    }
-    .state-flash-green {
-      animation: flashGreen 0.6s ease-in-out 4;
-    }
+/* ---------- Modals & toasts ---------- */
+.modal{position:fixed;inset:0;z-index:60;background:#000a;display:grid;place-items:center;padding:16px}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:460px;width:100%;padding:22px;display:grid;gap:12px;text-align:center}
+.modal .qr{background:#fff;border-radius:12px;padding:10px;width:min(78vw,320px);margin:0 auto}
+.modal .qr svg{width:100%;height:auto;display:block}
+.modal .join-url{font-family:var(--f-mono);font-size:12.5px;color:var(--mute);overflow-wrap:anywhere}
+.toasts{position:fixed;right:14px;bottom:14px;z-index:70;display:grid;gap:8px;max-width:min(360px,calc(100vw - 28px))}
+.toast{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:9px 12px;font-size:13px;animation:viewIn .25s both}
+.toast.bad{border-left-color:var(--bad)} .toast.good{border-left-color:var(--ok)}
+.fatal{max-width:560px;margin:12vh auto;text-align:center;display:grid;gap:12px}
 
-    @keyframes flashBlue {
-      0%, 100% { background-color: #f8fafc; }
-      50% { background-color: #60a5fa; }
-    }
-    .state-flash-blue {
-      animation: flashBlue 0.6s ease-in-out 4;
-    }
+/* ---------- Login avatar preview ---------- */
+.with-av{position:relative;display:block}
+.with-av input{padding-right:56px}
+.av-preview{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:27px;line-height:1}
 
-    /* Active 4-Step IoT Flow Highlight */
-    .step-active {
-      background-color: #e0f2fe !important;
-      border-color: #0284c7 !important;
-      color: #0369a1 !important;
-      transform: scale(1.04);
-    }
+/* ---------- Owner (host) is never a device ---------- */
+.owner-line{display:block;margin-top:2px;color:var(--device-mute);font-size:12.5px}
 
-    .hidden { display: none !important; }
-  </style>
+/* ---------- Intruder: how the hacker looks to everyone else ---------- */
+.chip.alert{border-color:#ff4d5e;color:#ffd1d6;background:#3a0b14;animation:alertPulse 1.3s infinite}
+@keyframes alertPulse{50%{box-shadow:0 0 0 4px #ff4d5e44}}
+.banner.intruder{background:#1a0b0f;color:#ffb3bd;border-color:#ff4d5e;font-size:14px;text-wrap:balance;animation:alertPulse 1.3s infinite}
+.intruders{display:grid;gap:10px;margin-bottom:12px}
+.intruder{position:relative;padding:14px 16px 14px 82px;border-radius:8px;overflow:hidden;color:#ffd1d6;
+  background:repeating-linear-gradient(-45deg,#ff4d5e14 0 10px,transparent 10px 20px),#14070b;
+  border:2px solid #ff4d5e;animation:alertGlow 1.6s infinite}
+@keyframes alertGlow{50%{box-shadow:0 0 0 5px #ff4d5e33,0 0 28px #ff4d5e55}}
+.intruder .radar,.intruder .skull{position:absolute;left:18px;top:50%;width:44px;height:44px;margin-top:-22px}
+.intruder .radar{border-radius:50%;border:2px solid #ff4d5e}
+.intruder .radar::before,.intruder .radar::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #ff4d5e;animation:ping 1.9s infinite}
+.intruder .radar::after{animation-delay:.95s}
+@keyframes ping{from{transform:scale(1);opacity:.9}to{transform:scale(2.4);opacity:0}}
+.intruder .skull{display:grid;place-items:center;font-size:27px;filter:drop-shadow(0 0 6px #ff4d5e)}
+.intruder .nm{font-size:22px;font-weight:700;color:#fff;line-height:1.15}
+.intruder .sub{font-size:13px;opacity:.85}
+.glitch{font-weight:700;font-size:15px;color:#ff6b7a;text-shadow:2px 0 #ff4d5e55,-2px 0 #5cc8ff55;animation:glitch 2.4s infinite steps(1)}
+@keyframes glitch{0%,90%,100%{transform:none}91%{transform:translateX(3px) skewX(-8deg);text-shadow:-4px 0 #ff4d5e,4px 0 #5cc8ff}94%{transform:translateX(-3px);text-shadow:4px 0 #ff4d5e,-4px 0 #5cc8ff}97%{transform:translateX(1px)}}
+.intruder.vanish{animation:vanishAway 1.5s ease-in forwards;border-color:var(--ok);background:#06231a;color:#d6ffee}
+.intruder.vanish .glitch{color:var(--ok);animation:none;text-shadow:none}
+.intruder.vanish .radar{display:none}
+@keyframes vanishAway{0%{opacity:1;transform:none;filter:none}60%{opacity:.9;transform:scale(1.03)}100%{opacity:0;transform:scale(.7) rotate(-5deg);filter:blur(8px)}}
+
+/* ---------- Houdini the top hat (mascot) ---------- */
+@property --lx{syntax:"<number>";inherits:true;initial-value:0}
+@property --ly{syntax:"<number>";inherits:true;initial-value:0}
+.hd-hat{display:block;width:100%;height:auto;overflow:visible}
+.hd-pupil{transform:translate(calc(var(--lx) * 6px),calc(var(--ly) * 5px));transition:transform .14s ease-out}
+.hd-eye{transform-box:fill-box;transform-origin:center;animation:blink 5.2s infinite}
+.hd-eye.r{animation-delay:.06s}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+.hd-word{display:block;width:min(86vw,440px);height:auto;overflow:visible;filter:drop-shadow(0 3px 0 #2d0812) drop-shadow(0 8px 14px #0009)}
+.hd-word text{font:400 86px/1 "Rye",Georgia,serif;fill:url(#hd-gold);stroke:#5b1322;stroke-width:14px;paint-order:stroke fill;stroke-linejoin:round;letter-spacing:2px}
+.star{display:inline-block;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+
+/* Host card: Houdini keeps watch next to his button */
+.houdini-card .hd-head{display:flex;gap:12px;align-items:center}
+.houdini-card .hd-head p{margin:2px 0 0}
+.hd-mini{width:70px;flex:none;transform:rotate(-8deg);transform-origin:50% 85%;background:radial-gradient(closest-side,#fff1c24d,transparent 78%)}
+body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
+@keyframes hatBob{50%{transform:rotate(-2deg) translateY(-4px)}}
+
+/* ---------- Houdini: the magic moment ---------- */
+.magic{position:fixed;inset:0;z-index:85;display:grid;place-items:center;pointer-events:none;opacity:0;
+  background:
+    radial-gradient(ellipse 62% 44% at 50% 36%,#fff1c2e6 0,#ffd277a6 30%,#ffb34a22 62%,transparent 78%),
+    radial-gradient(ellipse at 50% 50%,#070812ee 0,#04050bf5 100%)}
+.magic.play{animation:magicFade 3.4s ease both}
+@keyframes magicFade{0%{opacity:0}8%{opacity:1}84%{opacity:1}100%{opacity:0}}
+.magic-card{position:relative;width:min(94vw,520px);display:grid;justify-items:center;padding:0 16px;text-align:center}
+.hat-wrap{width:min(56vw,270px);margin-bottom:-4px}
+.hat-wrap .hd-hat{transform-origin:50% 92%}
+.magic.play .hat-wrap{animation:hatDrop .9s cubic-bezier(.2,1.4,.4,1) backwards}
+.magic.play .hat-wrap .hd-hat{animation:hatTilt 2.5s .9s ease-in-out forwards,lookAround 3s .5s ease-in-out both}
+.magic.play .hd-eye.r{animation:wink 3.4s infinite}
+@keyframes hatDrop{0%{transform:translateY(-240px) rotate(-26deg) scale(.7);opacity:0}50%{opacity:1}74%{transform:translateY(10px) rotate(4deg) scale(1.05,.93)}100%{transform:none;opacity:1}}
+@keyframes hatTilt{0%{transform:none}28%{transform:rotate(-11deg) translateY(-6px)}60%{transform:rotate(8deg)}100%{transform:rotate(-3deg)}}
+@keyframes lookAround{0%{--lx:0;--ly:0}22%{--lx:-1;--ly:-.2}48%{--lx:1;--ly:-.4}74%{--lx:.3;--ly:.7}100%{--lx:0;--ly:0}}
+@keyframes wink{0%,42%{transform:scaleY(1)}46%,54%{transform:scaleY(.08)}58%,100%{transform:scaleY(1)}}
+.magic.play .hd-word{animation:wordIn .7s .85s cubic-bezier(.2,1.4,.4,1) both}
+.magic-sub{margin-top:10px;font-size:clamp(15px,3.8vw,23px);color:#fff4d1;max-width:24ch;text-wrap:balance;text-shadow:0 2px 12px #000,0 0 4px #000}
+.magic.play .magic-sub{animation:wordIn .6s 1.2s both}
+@keyframes wordIn{from{transform:translateY(24px) scale(.7);opacity:0}to{transform:none;opacity:1}}
+.burst{position:absolute;left:50%;top:13%;width:0;height:0}
+.confetti{position:fixed;left:50%;top:36%;width:0;height:0;z-index:90;pointer-events:none}
+.spark{position:absolute;left:0;top:0;display:block;opacity:0;animation:sparkFly 1.5s cubic-bezier(.15,.8,.3,1) forwards}
+@keyframes sparkFly{0%{transform:translate(0,0) rotate(0) scale(.4);opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 150px)) rotate(var(--r)) scale(1);opacity:0}}
+.term .houdini{color:#9be7ff}
+
+/* ---------- Kicked out (hacker screen) ---------- */
+.kick{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:radial-gradient(closest-side at 50% 40%,#0e5a41,#03150f)}
+.kick-box{text-align:center;max-width:460px;display:grid;gap:10px;justify-items:center}
+.kick-box h2{margin:0;font-size:clamp(20px,4.6vw,28px);line-height:1.1}
+.kick-box p{margin:0;color:var(--mute)}
+.kick .hd-word{width:min(80vw,330px);margin-bottom:6px}
+.kick-stage{position:relative;height:190px;width:min(88vw,360px)}
+.kick-stage::before{content:"";position:absolute;left:50%;top:46%;width:300px;height:230px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#fff1c28c,#ffcf6e2e 55%,transparent 80%);pointer-events:none}
+.kick-hat{position:absolute;left:50%;margin-left:-100px;top:0;width:200px;transform-origin:50% 90%;animation:swat .9s .15s cubic-bezier(.3,1.6,.5,1) both}
+.kick-hat .hd-hat{--lx:1;--ly:-.5}
+.kick-stage .flyer{position:absolute;left:62%;top:70px;font-size:56px;animation:flyAway 1.5s .45s cubic-bezier(.3,.1,.6,1) both}
+.kick-stage .poof{position:absolute;left:calc(62% - 8px);top:64px;width:62px;height:62px;border-radius:50%;background:radial-gradient(#fff 0,#ffe39a 38%,transparent 70%);opacity:0;animation:poofIn .6s .42s ease-out both}
+@keyframes swat{0%{transform:rotate(0)}35%{transform:rotate(-12deg) translateX(-6px)}60%{transform:rotate(14deg) translateX(10px)}100%{transform:rotate(3deg)}}
+@keyframes poofIn{0%{transform:scale(.2);opacity:0}30%{opacity:1}100%{transform:scale(2.6);opacity:0}}
+@keyframes flyAway{to{transform:translate(260px,-150px) rotate(900deg) scale(.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hd-eye,.hd-mini,.hat-wrap,.hat-wrap .hd-hat,.kick-hat{animation:none!important}}
+
+/* Soft glow on the dial and a little sheen on the device body */
+.dial-val{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--dial) 55%,transparent))}
+.device{background-image:linear-gradient(180deg,#ffffffd9,transparent 38%)}
+
+/* ---------- Responsive ---------- */
+@media (max-width:980px){
+  .login{grid-template-columns:minmax(0,1fr);margin-top:2vh;gap:24px}
+  .host-grid,.hk-grid{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .topbar-in{padding:8px 12px;gap:6px}
+  .top-right{gap:6px}
+  .brand{font-size:15px;gap:8px}
+  .chip{padding:3px 8px;font-size:12px}
+  #net-text{display:none}
+  body[data-role="login"] .topbar [data-act="qr"],
+  body[data-role="login"] .topbar [data-act="fullscreen"]{display:none}
+  .phases{grid-template-columns:1fr}
+  .phase{border-right:0;border-bottom:1px solid var(--line)}
+  .cmds{grid-template-columns:1fr}
+  .hazard.host .hz-body{grid-auto-flow:row;justify-items:center;text-align:center}
+  main{padding:12px 12px 32px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+}
+</style>
 </head>
-<body id="app-body" class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
-
-  <!-- ===================================================================== -->
-  <!-- SIMPLE TOP NAVBAR                                                     -->
-  <!-- ===================================================================== -->
-  <header class="bg-white border-b border-slate-200 px-4 py-3 sticky top-0 z-30 shadow-sm">
-    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold">
-          <i class="fa-solid fa-wifi"></i>
-        </span>
-        <span class="font-bold text-slate-900">IoT Live Demo</span>
-        <span id="nav-role-badge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-          Login
-        </span>
-      </div>
-
-      <div class="flex items-center gap-2 text-xs sm:text-sm">
-        <!-- Room Badge -->
-        <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-mono">
-          Room: <strong id="nav-room">IOT-DEMO</strong>
-        </span>
-
-        <!-- Connected Phones Counter -->
-        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-          <i class="fa-solid fa-mobile-screen mr-1"></i>Devices: <strong id="device-counter">1</strong>
-        </span>
-
-        <!-- MQTT Status -->
-        <span id="mqtt-badge" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
-          Connecting...
-        </span>
-
-        <!-- QR Code Button -->
-        <button onclick="toggleQrModal(true)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-medium">
-          <i class="fa-solid fa-qrcode mr-1"></i>QR
-        </button>
-
-        <!-- Logout / Switch Role -->
-        <button id="btn-logout" onclick="logout()" class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium">
-          Logout
-        </button>
-      </div>
+<body data-role="login" data-phase="normal">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="hd-black" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34373f"/><stop offset=".28" stop-color="#17181d"/><stop offset=".72" stop-color="#0b0c0f"/><stop offset="1" stop-color="#1d1f25"/></linearGradient>
+    <linearGradient id="hd-brim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2c33"/><stop offset="1" stop-color="#08090b"/></linearGradient>
+    <linearGradient id="hd-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0485a"/><stop offset=".45" stop-color="#c81d31"/><stop offset="1" stop-color="#7a0f1e"/></linearGradient>
+    <linearGradient id="hd-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".47" stop-color="#f7d77a"/><stop offset=".5" stop-color="#f6b13b"/><stop offset="1" stop-color="#d9802a"/></linearGradient>
+    <radialGradient id="hd-eye" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dfe3ea"/></radialGradient>
+  </defs>
+</svg>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2.5-6 4 12 2.5-6H22"/></svg></span>
+      <span>IoT Live Demo</span>
+      <span id="role-badge" class="chip">Not joined</span>
     </div>
-  </header>
-
-  <!-- ===================================================================== -->
-  <!-- MAIN CONTENT                                                          -->
-  <!-- ===================================================================== -->
-  <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center">
-
-    <!-- =================================================================== -->
-    <!-- 1. LOGIN & ROLE SELECTION SCREEN (KEYS HIDDEN)                      -->
-    <!-- =================================================================== -->
-    <section id="view-login" class="max-w-md w-full mx-auto bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-      <div class="text-center space-y-1">
-        <h1 class="text-2xl font-bold text-slate-900">Join IoT Presentation</h1>
-        <p class="text-sm text-slate-500">Enter your name to connect your phone as an IoT device.</p>
-      </div>
-
-      <form onsubmit="handleLogin(event)" class="space-y-4">
-        <!-- Name Input -->
-        <div>
-          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Your Name *</label>
-          <input
-            id="input-name"
-            type="text"
-            required
-            placeholder="e.g. John"
-            class="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none rounded-xl px-3.5 py-2.5 text-slate-900 font-medium"
-          />
-        </div>
-
-        <!-- Room Code Input -->
-        <div>
-          <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Room Code</label>
-          <input
-            id="input-room"
-            type="text"
-            value="IOT-DEMO"
-            onchange="changeRoom(this.value)"
-            class="w-full bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white focus:outline-none rounded-xl px-3.5 py-2 font-mono font-bold text-slate-800 uppercase"
-          />
-        </div>
-
-        <!-- Special Key Input (Hidden Keys — Optional for Classmates) -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
-          <div class="flex items-center justify-between">
-            <label class="text-xs font-semibold uppercase text-slate-700">
-              <i class="fa-solid fa-key text-amber-500 mr-1"></i>Access Key <span class="text-slate-400 font-normal">(Hosts &amp; Hackers Only)</span>
-            </label>
-          </div>
-          <input
-            id="input-key"
-            type="password"
-            placeholder="Classmates: Leave blank"
-            autocomplete="off"
-            oninput="previewKeyRole(this.value)"
-            class="w-full bg-white border border-slate-300 focus:border-blue-600 focus:outline-none rounded-lg px-3 py-2 text-sm font-mono text-slate-900"
-          />
-          <p id="key-feedback" class="text-xs text-slate-500">
-            Leave blank to join as 📱 <strong>Classmate (IoT Device)</strong>
-          </p>
-        </div>
-
-        <!-- Error Message -->
-        <p id="login-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5 text-center"></p>
-
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          id="btn-login-submit"
-          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-sm transition"
-        >
-          Join as Classmate (IoT Device)
-        </button>
-      </form>
-
-      <!-- Role Summary (No Keys Shown) -->
-      <div class="pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center text-xs text-slate-500">
-        <div class="p-2 rounded-lg bg-slate-50">
-          <div class="text-base">📱</div>
-          <div class="font-semibold text-slate-700">Classmate</div>
-          <div>Name only</div>
-        </div>
-        <div class="p-2 rounded-lg bg-slate-50">
-          <div class="text-base">🎛️</div>
-          <div class="font-semibold text-slate-700">Host</div>
-          <div>Key required</div>
-        </div>
-        <div class="p-2 rounded-lg bg-slate-50">
-          <div class="text-base">💀</div>
-          <div class="font-semibold text-slate-700">Hacker</div>
-          <div>Key required</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- 2. CLASSMATE VIEW (THE "IoT DEVICE")                                -->
-    <!-- =================================================================== -->
-    <section id="view-classmate" class="hidden max-w-md w-full mx-auto space-y-4">
-
-      <!-- CARTOONY HAZARDOUS "HACKED" WARNING BANNER -->
-      <div id="hazard-hacked-box" class="hidden cartoon-hazard-box rounded-2xl overflow-hidden bg-yellow-300 text-slate-900">
-        <div class="hazard-tape"></div>
-        <div class="p-4 text-center space-y-1.5">
-          <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-red-600 text-white font-black text-xs uppercase tracking-widest border-2 border-slate-900 shadow-sm">
-            <span class="hazard-spin">☢️</span>
-            <span>STATUS: HACKED!</span>
-            <span class="hazard-spin">☢️</span>
-          </div>
-          <div id="hazard-title" class="text-2xl font-black uppercase tracking-tight text-slate-900 drop-shadow-sm">
-            ⚠️ HAZARDOUS SECURITY BREACH! ⚠️
-          </div>
-          <div id="hazard-detail" class="text-sm font-extrabold bg-slate-900 text-yellow-300 px-3 py-1.5 rounded-xl border-2 border-slate-900 inline-block">
-            Unauthorized Hacker Control Active!
-          </div>
-        </div>
-        <div class="hazard-tape"></div>
-      </div>
-
-      <!-- Dynamic Non-Hack Command / Alert Banner (Host Raise Hand / Attack Blocked) -->
-      <div id="device-banner" class="hidden rounded-2xl p-5 font-bold text-center shadow-md"></div>
-
-      <!-- Main Device Card -->
-      <div id="device-card" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5 text-slate-800">
-        <!-- Header -->
-        <div class="flex items-center justify-between border-b border-slate-100 pb-4 gap-2">
-          <div>
-            <span class="text-xs font-mono text-slate-500" id="device-owner-label">Owner: Classmate</span>
-            <h2 class="text-lg font-bold text-slate-900">Smart Thermostat &amp; Hub</h2>
-          </div>
-          <span id="device-conn-pill" class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-            CONNECTED - TLS Secure
-          </span>
-        </div>
-
-        <!-- Big Temperature & Command Display -->
-        <div id="device-screen-box" class="text-center py-4 bg-slate-50 rounded-2xl border border-slate-200">
-          <div id="device-mode" class="text-xs font-bold uppercase tracking-wider text-blue-600">
-            Heating Auto Mode
-          </div>
-          <div id="device-temp" class="text-6xl font-extrabold text-slate-900 my-2 font-mono">
-            22°C
-          </div>
-          <div id="device-subtext" class="text-xs text-slate-500">
-            Status: Normal Operation
-          </div>
-        </div>
-
-        <!-- Classmate Raise Hand Button -->
-        <button
-          onclick="classmateRaiseHand()"
-          class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2"
-        >
-          <span class="text-lg">✋</span>
-          <span>Raise Hand (Send Signal to Host)</span>
-        </button>
-
-        <!-- 4-Step IoT Flow Visualization -->
-        <div>
-          <div class="text-xs font-semibold uppercase text-slate-500 mb-2">
-            4-Step IoT Flow
-          </div>
-          <div class="grid grid-cols-4 gap-2 text-center text-xs">
-            <div id="step-1" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
-              <i class="fa-solid fa-microchip text-blue-600 block mb-1"></i>
-              <strong>1. Sensor</strong>
-            </div>
-            <div id="step-2" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
-              <i class="fa-solid fa-wifi text-blue-600 block mb-1"></i>
-              <strong>2. Network</strong>
-            </div>
-            <div id="step-3" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
-              <i class="fa-solid fa-cloud text-blue-600 block mb-1"></i>
-              <strong>3. Cloud</strong>
-            </div>
-            <div id="step-4" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 transition">
-              <i class="fa-solid fa-mobile-screen text-blue-600 block mb-1"></i>
-              <strong>4. User UI</strong>
-            </div>
-          </div>
-        </div>
-
-        <!-- Security Menu (Credentials & Encryption Status) -->
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs space-y-2">
-          <div class="font-bold text-slate-700 uppercase">
-            <i class="fa-solid fa-shield-halved mr-1 text-slate-500"></i>Security Menu (Device Config)
-          </div>
-          <div class="flex justify-between font-mono">
-            <span class="text-slate-500">Credentials:</span>
-            <span id="device-creds" class="font-bold text-amber-700">Username: admin | Password: admin</span>
-          </div>
-          <div class="flex justify-between font-mono">
-            <span class="text-slate-500">Encryption:</span>
-            <span id="device-enc" class="font-bold text-amber-700">Unpatched (Default Auth)</span>
-          </div>
-        </div>
-
-        <div id="device-last-event" class="text-xs text-slate-400 text-center font-mono">
-          Waiting for commands...
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- 3. HOST 1 VIEW (LEGITIMATE OWNER DASHBOARD)                         -->
-    <!-- =================================================================== -->
-    <section id="view-host1" class="hidden space-y-5">
-      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <span class="text-xs font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-            🎛️ Host 1 — Legitimate Owner Dashboard
-          </span>
-          <h2 class="text-xl font-bold text-slate-900 mt-1">
-            Welcome, <span id="host1-name">Host</span>
-          </h2>
-        </div>
-        <div class="flex gap-3 text-center text-xs">
-          <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2">
-            <div class="text-slate-500">Current Temp</div>
-            <div id="host1-temp-stat" class="text-lg font-bold text-blue-600 font-mono">22°C</div>
-          </div>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2">
-            <div class="text-slate-500">Security State</div>
-            <div id="host1-sec-stat" class="text-lg font-bold text-amber-600">Unpatched</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Host 1 Cartoony Hazardous Alert when Classroom Devices are Hacked -->
-      <div id="host1-hacked-banner" class="hidden cartoon-hazard-box rounded-2xl overflow-hidden bg-yellow-300 text-slate-900">
-        <div class="hazard-tape"></div>
-        <div class="p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl hazard-spin">☢️</span>
-            <div>
-              <div class="text-xs font-black uppercase bg-red-600 text-white px-2 py-0.5 rounded inline-block border border-slate-900">
-                STATUS: HACKED!
-              </div>
-              <div id="host1-hacked-text" class="text-sm font-black text-slate-900 mt-0.5">
-                ⚠️ Classroom IoT Devices are Compromised! Apply Security Patch or Reset!
-              </div>
-            </div>
-          </div>
-          <button onclick="hostToggleSecurity()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs border-2 border-slate-900 shadow-sm">
-            🛡️ Apply Security Patch Now
-          </button>
-        </div>
-        <div class="hazard-tape"></div>
-      </div>
-
-      <!-- Primary Classroom Command: RAISE HAND -->
-      <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <span class="text-xs font-bold uppercase text-amber-800">Live Classroom Command</span>
-          <h3 class="text-lg font-bold text-slate-900 mt-0.5">✋ Command All Classmates to Raise Hand</h3>
-          <p class="text-xs text-slate-600">Sends an instant "RAISE YOUR HAND!" alert and vibration to every connected phone.</p>
-        </div>
-        <div class="flex gap-2 w-full sm:w-auto shrink-0">
-          <button
-            onclick="hostCommandRaiseHand()"
-            class="flex-1 sm:flex-initial px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition"
-          >
-            ✋ Send "Raise Hand" Command
-          </button>
-          <button
-            onclick="hostSetTemp(22)"
-            class="px-4 py-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-xs transition"
-          >
-            Clear
-          </button>
-        </div>
-      </div>
-
-      <!-- 4 Core IoT Action Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-        <!-- 1. Set Temperature -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-          <h3 class="font-bold text-slate-900">
-            <i class="fa-solid fa-temperature-half text-blue-600 mr-1.5"></i>1. Set Temperature
-          </h3>
-          <p class="text-xs text-slate-500">Updates the temperature display on all connected classmate phones.</p>
-          <div class="flex gap-2">
-            <button onclick="hostSetTemp(19)" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 font-mono font-bold text-sm">
-              19°C
-            </button>
-            <button onclick="hostSetTemp(22)" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-mono font-bold text-sm">
-              22°C (Default)
-            </button>
-            <button onclick="hostSetTemp(25)" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 font-mono font-bold text-sm">
-              25°C
-            </button>
-          </div>
-        </div>
-
-        <!-- 2. Trigger Smart Light / Flash -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-          <h3 class="font-bold text-slate-900">
-            <i class="fa-solid fa-lightbulb text-amber-500 mr-1.5"></i>2. Trigger Smart Light / Flash
-          </h3>
-          <p class="text-xs text-slate-500">Flashes classmate screen colors and triggers phone vibration.</p>
-          <div class="flex gap-2">
-            <button onclick="hostFlash('green')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
-              Flash Green
-            </button>
-            <button onclick="hostFlash('blue')" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
-              Flash Blue
-            </button>
-          </div>
-        </div>
-
-        <!-- 3. Simulate Telemetry -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-          <h3 class="font-bold text-slate-900">
-            <i class="fa-solid fa-satellite-dish text-purple-600 mr-1.5"></i>3. Simulate Telemetry (4-Step IoT Flow)
-          </h3>
-          <p class="text-xs text-slate-500">Requests live sensor updates and highlights the 4-step IoT flow on all phones.</p>
-          <button onclick="hostSimulateTelemetry()" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm">
-            Request Sensor Telemetry
-          </button>
-        </div>
-
-        <!-- 4. Security Toggle (Phase 3 Remediation) -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-          <h3 class="font-bold text-slate-900">
-            <i class="fa-solid fa-shield-halved text-emerald-600 mr-1.5"></i>4. Security Patch Toggle
-          </h3>
-          <p class="text-xs text-slate-500">Changes default <code class="font-mono">admin/admin</code> passwords and blocks hacker commands.</p>
-          <button
-            id="btn-patch-toggle"
-            onclick="hostToggleSecurity()"
-            class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition"
-          >
-            Apply Security Patch / Change Defaults
-          </button>
-        </div>
-      </div>
-
-      <!-- Simple Activity Log -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-        <div class="text-xs font-bold uppercase text-slate-500 mb-2">Live Classroom Log</div>
-        <div id="host1-log" class="text-xs font-mono text-slate-600 space-y-1 max-h-28 overflow-y-auto">
-          <div>Ready. Waiting for commands...</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- 4. HOST 2 VIEW (HACKER TERMINAL)                                    -->
-    <!-- =================================================================== -->
-    <section id="view-hacker" class="hidden space-y-5">
-      <div class="bg-white border-2 border-red-200 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <span class="text-xs font-bold uppercase text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-full">
-            💀 Host 2 — Hacker Terminal
-          </span>
-          <h2 class="text-xl font-bold text-slate-900 mt-1">
-            Attacker: <span id="hacker-name">Hacker</span>
-          </h2>
-        </div>
-        <button onclick="hostSetTemp(22)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
-          Reset Phones to 22°C
-        </button>
-      </div>
-
-      <!-- Mitigation Alert Banner (Shown when Host 1 enabled Security Patch) -->
-      <div id="hacker-blocked-alert" class="hidden bg-red-50 border-2 border-red-500 text-red-800 rounded-2xl p-4 text-center font-bold">
-        <i class="fa-solid fa-ban mr-1"></i>
-        ATTACK BLOCKED: ENCRYPTED / DEFAULT PASSWORDS CHANGED
-      </div>
-
-      <!-- Hacker Fake "Raise Hand" Command Injection -->
-      <div class="bg-red-50 border-2 border-red-300 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <span class="text-xs font-bold uppercase text-red-700">Unauthorized Command Injection</span>
-          <h3 class="text-lg font-bold text-slate-900 mt-0.5">✋ Force All Classmates to Raise Hand</h3>
-          <p class="text-xs text-slate-600">Hijacks all connected phones with a hazardous HACKED warning &amp; mandatory "RAISE YOUR HAND NOW!" command.</p>
-        </div>
-        <button
-          onclick="runExploit('raise_hand')"
-          class="w-full sm:w-auto px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-sm transition shrink-0"
-        >
-          ✋ Inject "Raise Hand" Command
-        </button>
-      </div>
-
-      <!-- 3 Exploit Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-
-        <!-- Exploit 1: Default Credential Attack -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
-          <div>
-            <span class="text-xs font-bold uppercase text-amber-600">Exploit 1</span>
-            <h3 class="font-bold text-slate-900 mt-1">Default Credential Attack</h3>
-            <p class="text-xs text-slate-500 mt-1">
-              Logs into devices using factory default credentials (<code class="font-mono font-bold">admin/admin</code>) and triggers a HACKED hazard alert.
-            </p>
-          </div>
-          <button onclick="runExploit('creds')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm">
-            Exploit admin/admin
-          </button>
-        </div>
-
-        <!-- Exploit 2: Command Injection / MITM Overheat -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
-          <div>
-            <span class="text-xs font-bold uppercase text-red-600">Exploit 2</span>
-            <h3 class="font-bold text-slate-900 mt-1">Command Injection / MITM</h3>
-            <p class="text-xs text-slate-500 mt-1">
-              Overrides Host 1 and flashes all classmate screens blood-red with <strong class="text-red-600">"CRITICAL OVERHEAT: 99°C"</strong>.
-            </p>
-          </div>
-          <button onclick="runExploit('overheat')" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm">
-            Trigger 99°C Overheat
-          </button>
-        </div>
-
-        <!-- Exploit 3: Mirai Botnet Hijack -->
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4">
-          <div>
-            <span class="text-xs font-bold uppercase text-emerald-700">Exploit 3</span>
-            <h3 class="font-bold text-slate-900 mt-1">Mirai Botnet Hijack</h3>
-            <p class="text-xs text-slate-500 mt-1">
-              Turns all classmate screens black with green matrix text: <strong class="text-emerald-700">"HIJACKED BOTNET NODE #042"</strong>.
-            </p>
-          </div>
-          <button onclick="runExploit('botnet')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-emerald-400 font-mono font-bold text-sm">
-            Launch Botnet Hijack
-          </button>
-        </div>
-      </div>
-
-      <!-- Hacker Log -->
-      <div class="bg-slate-900 text-emerald-400 rounded-2xl p-4 font-mono text-xs">
-        <div class="text-slate-400 mb-1 uppercase font-bold">Terminal Output</div>
-        <div id="hacker-log" class="space-y-1 max-h-28 overflow-y-auto">
-          <div>[*] Connected to room. Ready to launch exploits...</div>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ===================================================================== -->
-  <!-- SIMPLE QR CODE MODAL (NO KEYS SHOWN)                                  -->
-  <!-- ===================================================================== -->
-  <div id="modal-qr" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-slate-900">Scan to Join Classroom</h3>
-        <button onclick="toggleQrModal(false)" class="text-slate-400 hover:text-slate-700">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
-      <img id="qr-img" alt="QR Code" class="w-44 h-44 mx-auto border border-slate-200 rounded-xl p-2" />
-      <div class="text-xs text-slate-600 space-y-1">
-        <div>Room Code: <strong id="qr-room" class="font-mono">IOT-DEMO</strong></div>
-        <div class="text-slate-400">Scan with phone camera, enter your name, and tap Join.</div>
-      </div>
+    <div class="top-right">
+      <span class="chip mono" title="Room code">Room <b id="nav-room">IOT-DEMO</b></span>
+      <span class="chip" title="Phones connected to this room">Devices <b id="dev-count">0</b></span>
+      <span class="chip" id="net-chip" title="Connection to the MQTT brokers"><i id="net-dot" class="dot"></i><span id="net-text">Connecting…</span></span>
+      <span class="chip alert hidden" id="intruder-chip" title="A hacker is on the network">🚨 Intruder <b id="intruder-name"></b></span>
+      <button class="btn ghost sm" data-act="qr" title="Show join QR code">QR code</button>
+      <button class="btn ghost sm" data-act="sound" id="btn-sound" title="Sound on or off">🔊 On</button>
+      <button class="btn ghost sm" data-act="fullscreen" title="Full screen for the projector">Full screen</button>
+      <button class="btn dark sm hidden" id="btn-logout" data-act="logout">Leave</button>
     </div>
   </div>
+  <div class="tape" aria-hidden="true"></div>
+</header>
 
-  <!-- ===================================================================== -->
-  <!-- INLINE JAVASCRIPT                                                     -->
-  <!-- ===================================================================== -->
-  <script>
-    // --- Configuration & Secret Keys ---
-    const BROKER_URL = 'wss://broker.hivemq.com:8884/mqtt';
-    const HOST_KEYS = ['satoshi', 'neko'];
-    const HACKER_KEYS = ['andro'];
-    const CLIENT_ID = 'iot_' + Math.random().toString(16).slice(2, 9);
+<main>
+  <!-- ======================= LOGIN ======================= -->
+  <section id="view-login" class="view login">
+    <div class="hero">
+      <h1>Your phone is about to become <em>an IoT device.</em></h1>
+      <p>Join the room and your phone turns into a smart thermostat. The host sends it commands, then a hacker takes it over, then the host fixes it. You will see every step happen on your own screen.</p>
+      <svg class="pulse-line" viewBox="0 0 420 54" aria-hidden="true"><path d="M0 30h96l14-22 22 44 18-34 12 12h258"/></svg>
+    </div>
+    <form id="login-form" class="join" autocomplete="off">
+      <label>Your name
+        <span class="with-av">
+          <input id="in-name" maxlength="20" required placeholder="Sara" autocapitalize="words">
+          <span id="av-preview" class="av-preview" aria-hidden="true">🙂</span>
+        </span>
+        <span id="av-hint" class="fine" style="margin-top:0">Type your name to get your avatar</span>
+      </label>
+      <label>Room code
+        <input id="in-room" class="mono" maxlength="24" value="IOT-DEMO" autocapitalize="characters" spellcheck="false">
+      </label>
+      <details class="keybox">
+        <summary>I am the host or the hacker</summary>
+        <input id="in-key" type="password" placeholder="Access key" autocomplete="off" spellcheck="false" aria-label="Access key">
+      </details>
+      <p id="login-err" class="err hidden" role="alert"></p>
+      <button id="btn-join" class="btn primary lg block" type="submit">Join as a device</button>
+      <div class="role-tiles">
+        <div><b>Classmate</b>Leave the key empty</div>
+        <div><b>Host</b>Owns the devices</div>
+        <div><b>Hacker</b>Plays the intruder</div>
+      </div>
+      <p class="fine">Host and hacker commands are digitally signed. Nobody can take those roles by reading this page's source.</p>
+    </form>
+  </section>
 
-    let roomCode = 'IOT-DEMO';
-    let userName = '';
-    let currentRole = 'login'; // 'login' | 'classmate' | 'host1' | 'hacker'
-    let mqttClient = null;
-    let localBus = null;
-    let seenIds = new Set();
+  <!-- ======================= CLASSMATE (the device) ======================= -->
+  <section id="view-classmate" class="view phone hidden">
+    <div id="intruder-banner" class="banner intruder hidden" role="status"></div>
+    <div id="hazard" class="hazard hidden" role="alert">
+      <div class="hz-tape"></div>
+      <div class="hz-body">
+        <span class="hz-badge"><span class="spin">☢</span> Status: hacked <span class="spin">☢</span></span>
+        <div id="hz-title" class="hz-title">Device hijacked</div>
+        <div id="hz-detail" class="hz-detail">An attacker is in control</div>
+      </div>
+      <div class="hz-tape"></div>
+    </div>
+    <div id="banner-state" class="banner hand hidden"></div>
+    <div id="banner-flash" class="banner blocked hidden" role="status"></div>
 
-    // Shared Room State
-    let state = {
-      temp: 22,
-      patched: false,
-      isHacked: false,
-      attack: 'none', // 'none' | 'host_raise_hand' | 'raise_hand' | 'creds' | 'overheat' | 'botnet'
-      commandBy: ''
-    };
+    <article id="device" class="device">
+      <header class="device-head">
+        <div><small id="dev-owner">Owner</small><h2>Smart thermostat</h2><small id="owner-line" class="owner-line hidden"></small></div>
+        <span id="dev-pill" class="pill ok">Online</span>
+      </header>
 
-    // Connected Devices Map
-    const devices = new Map();
+      <div class="dial-wrap" id="dial-wrap">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <circle class="dial-track" cx="110" cy="110" r="92" stroke-dasharray="433.5 578.1" transform="rotate(135 110 110)"/>
+          <circle id="dial-val" class="dial-val" cx="110" cy="110" r="92" stroke-dasharray="0 578.1" transform="rotate(135 110 110)"/>
+        </svg>
+        <div class="dial-center">
+          <div id="dev-mode" class="dial-mode">Heating, auto</div>
+          <div id="dev-temp" class="dial-temp">22°</div>
+          <div id="dev-sub" class="dial-sub">Working normally</div>
+        </div>
+      </div>
 
-    // --- Initialization ---
-    window.addEventListener('DOMContentLoaded', () => {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('room')) {
-        roomCode = params.get('room').toUpperCase();
-        document.getElementById('input-room').value = roomCode;
-      }
-      connectRoom(roomCode);
+      <button class="btn amber block" id="btn-raise" data-act="raise">✋ Raise hand: tell the host</button>
 
-      // Heartbeat every 4s for real-time device counter
-      devices.set(CLIENT_ID, Date.now());
-      setInterval(() => {
-        sendPacket('presence', { id: CLIENT_ID, type: 'PING' });
-        const now = Date.now();
-        for (const [id, lastSeen] of devices.entries()) {
-          if (id !== CLIENT_ID && now - lastSeen > 12000) devices.delete(id);
-        }
-        updateCounter();
-      }, 4000);
+      <div>
+        <div class="flow" id="flow" aria-label="Four steps of an IoT message">
+          <div class="flow-node" data-i="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>1 Sensor</div>
+          <div class="flow-node" data-i="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0120 0M5 12.5a10.5 10.5 0 0114 0M8.5 16a5.5 5.5 0 017 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></svg>2 Network</div>
+          <div class="flow-node" data-i="2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5 4.25 4.25 0 0117.5 18H7z"/></svg>3 Cloud</div>
+          <div class="flow-node" data-i="3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>4 App</div>
+        </div>
+        <div id="flow-note" class="flow-note">Waiting for the first command.</div>
+      </div>
+
+      <div class="secbox">
+        <h4>Security settings</h4>
+        <div class="secrow"><span>Link to the broker</span><span class="good">Encrypted (TLS)</span></div>
+        <div class="secrow"><span>Login</span><span id="sec-creds" class="bad">admin / admin</span></div>
+        <div class="secrow"><span>Who can send commands</span><span id="sec-auth" class="bad">Anyone</span></div>
+        <div class="secrow"><span>Guard</span><span id="sec-guard" class="bad">None</span></div>
+        <div class="secrow"><span>Firmware</span><span id="sec-fw" class="bad">1.0 (outdated)</span></div>
+      </div>
+
+      <div id="quiz-card" class="card hidden">
+        <h4 id="quiz-title">Quiz</h4>
+        <div id="quiz-opts" style="display:grid;gap:8px"></div>
+        <div id="quiz-why" class="why hidden"></div>
+      </div>
+
+      <div id="debrief-card" class="card hidden">
+        <h4>What you just saw</h4>
+        <div class="why"><b>Default logins are open doors.</b> A device that still uses admin / admin falls to the first attacker who tries it.</div>
+        <div class="why"><b>Encryption is not identity.</b> Your connection was encrypted the whole time, and the attack still worked. Devices must also check who is sending a command.</div>
+        <div class="why"><b>Houdini’s trick is simple.</b> Change default logins, keep firmware current, and obey commands only from signed senders. The intruder never gets past that.</div>
+      </div>
+
+      <details class="inspector">
+        <summary>Packet inspector: what actually reached your phone</summary>
+        <div id="pk-list"></div>
+      </details>
+      <div id="last-event" class="last-event">Waiting for commands…</div>
+    </article>
+  </section>
+
+  <!-- ======================= HOST ======================= -->
+  <section id="view-host" class="view stack hidden">
+    <div class="phases" id="phases">
+      <div class="phase" data-p="normal"><span class="n">1</span><div><b>Everything works</b><small>Normal operation</small></div></div>
+      <div class="phase" data-p="attack"><span class="n">2</span><div><b>Under attack</b><small>Devices hijacked</small></div></div>
+      <div class="phase" data-p="defended"><span class="n">3</span><div><b>Houdini on guard</b><small>Intruder kicked out</small></div></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><small>Devices online</small><b id="st-devices">0</b></div>
+      <div class="stat"><small>Round trip, average</small><b id="st-rtt">–<i>ms</i></b></div>
+      <div class="stat"><small>Hacked</small><b id="st-hacked">0<i>of 0</i></b></div>
+      <div class="stat"><small>Messages per minute</small><b id="st-rate">0</b></div>
+      <div class="stat"><small>Forged packets rejected</small><b id="st-forged">0</b></div>
+    </div>
+
+    <div id="host-hazard" class="hazard host hidden" role="alert">
+      <div class="hz-tape"></div>
+      <div class="hz-body">
+        <div>
+          <span class="hz-badge"><span class="spin">☢</span> Status: hacked</span>
+          <div class="hz-title" id="host-hz-title" style="margin-top:6px">Classroom devices are compromised</div>
+        </div>
+        <button class="btn good lg" data-act="houdini-on" style="border:3px solid #111">🎩 Call Houdini</button>
+      </div>
+      <div class="hz-tape"></div>
+    </div>
+
+    <div class="host-grid">
+      <div class="stack">
+        <div class="panel">
+          <h3>Device wall <small id="wall-sub">Every phone in the room</small></h3>
+          <div id="intruders" class="intruders hidden" aria-live="assertive"></div>
+          <div id="wall-empty" class="empty">No devices yet. Show the QR code and ask everyone to join.</div>
+          <div id="wall" class="wall"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Commands <small>Signed with your host key</small></h3>
+          <div class="cmds">
+            <div class="cmd">
+              <h4>Set temperature</h4>
+              <p>Updates the dial on every phone.</p>
+              <div class="row">
+                <button class="btn" data-act="cmd" data-cmd="SET_TEMP" data-args='{"temp":19}'>19°C</button>
+                <button class="btn primary" data-act="cmd" data-cmd="SET_TEMP" data-args='{"temp":22}'>22°C</button>
+                <button class="btn" data-act="cmd" data-cmd="SET_TEMP" data-args='{"temp":25}'>25°C</button>
+              </div>
+            </div>
+            <div class="cmd">
+              <h4>Smart light</h4>
+              <p>Flashes every screen and buzzes the phone.</p>
+              <div class="row">
+                <button class="btn good" data-act="cmd" data-cmd="FLASH" data-args='{"color":"green"}'>Flash green</button>
+                <button class="btn" data-act="cmd" data-cmd="FLASH" data-args='{"color":"blue"}'>Flash blue</button>
+              </div>
+            </div>
+            <div class="cmd">
+              <h4>Telemetry</h4>
+              <p>Asks every device for a sensor reading and times the replies.</p>
+              <div class="row"><button class="btn" data-act="cmd" data-cmd="TELEMETRY" data-args="{}">Request sensor reading</button></div>
+            </div>
+            <div class="cmd">
+              <h4>Raise hand</h4>
+              <p>Sends the command to every phone.</p>
+              <div class="row">
+                <button class="btn amber" data-act="cmd" data-cmd="RAISE_HAND" data-args="{}">✋ Raise hands</button>
+                <button class="btn ghost" data-act="cmd" data-cmd="CLEAR" data-args="{}">Clear</button>
+              </div>
+            </div>
+            <div class="cmd houdini-card">
+              <div class="hd-head">
+                <div class="hd-mini" data-hat aria-hidden="true"></div>
+                <div>
+                  <h4>Houdini, the security guard</h4>
+                  <p>Kicks the intruder out and makes every device obey only your signed commands.</p>
+                </div>
+              </div>
+              <div class="row"><button id="btn-houdini" class="btn good" data-act="houdini-toggle">🎩 Activate Houdini</button></div>
+            </div>
+            <div class="cmd">
+              <h4>Session</h4>
+              <p>Wrap up, rehearse, or start over.</p>
+              <div class="row">
+                <button id="btn-debrief" class="btn" data-act="debrief">Show debrief</button>
+                <button class="btn ghost" data-act="cmd" data-cmd="RESET" data-args="{}">Reset demo</button>
+                <button class="btn ghost" data-act="sims-add">+5 practice devices</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <h3>Hands raised <small id="hands-sub">Nobody yet</small></h3>
+          <div id="hands" class="hands"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Live quiz <small id="quiz-sub">Not started</small></h3>
+          <div id="host-quiz-q" class="mute" style="font-size:13.5px">Pick a question to send it to every phone.</div>
+          <div id="quiz-bars" class="bars"></div>
+          <div class="row">
+            <button class="btn" data-act="quiz" data-q="0">Q1</button>
+            <button class="btn" data-act="quiz" data-q="1">Q2</button>
+            <button class="btn" data-act="quiz" data-q="2">Q3</button>
+            <button id="btn-reveal" class="btn primary" data-act="reveal">Reveal answer</button>
+            <button class="btn ghost" data-act="quiz" data-q="-1">Close</button>
+          </div>
+          <div id="leader" class="mute" style="font-size:13px;margin-top:10px"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Activity <small>Everything the host sees</small></h3>
+          <div id="host-log" class="log"><div>Ready. Share the QR code and wait for devices to appear.</div></div>
+        </div>
+
+        <details class="panel">
+          <summary>Presenter notes</summary>
+          <div class="notes">
+            <ol>
+              <li><b>Join (2 min).</b> Show the QR code. Watch the device wall fill up. Each tile is a real phone.</li>
+              <li><b>Normal operation (3 min).</b> Set the temperature, flash the lights, request telemetry. Point at the round-trip time: this message went out to a cloud broker and back. Ask where the sensor, network, cloud and app are.</li>
+              <li><b>Attack (4 min).</b> Switch to the hacker laptop. The moment the intruder makes a first move, an alert appears on the wall and on every phone. Run the default login, the overheat and the botnet. Ask: why did that work?</li>
+              <li><b>Defense (3 min).</b> Call Houdini. The intruder is kicked out in a puff of smoke, sneaks back in, and is blocked. Explain signatures: devices now obey only the owner.</li>
+              <li><b>Check understanding (3 min).</b> Run the three quiz questions, reveal each answer, then show the debrief.</li>
+            </ol>
+            <p>If the Wi-Fi fails, use <b>+5 practice devices</b> and open the page in a second tab. The demo still runs on this laptop.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= HACKER ======================= -->
+  <section id="view-hacker" class="view stack hidden">
+    <div class="stats">
+      <div class="stat"><small>Targets found</small><b id="hk-targets">0</b></div>
+      <div class="stat"><small>Compromised</small><b id="hk-owned">0</b></div>
+      <div class="stat"><small>Commands blocked</small><b id="hk-blocked-n">0</b></div>
+      <div class="stat"><small>Round trip, average</small><b id="hk-rtt">–<i>ms</i></b></div>
+    </div>
+    <div id="hk-blocked" class="blockedbar hidden">🎩 Houdini is on guard. Devices now obey only commands signed by their owner.</div>
+    <div class="hk-grid">
+      <div class="stack">
+        <div class="panel">
+          <h3>Terminal <small>A training simulation. No real device is touched.</small></h3>
+          <div id="term" class="term" aria-live="polite"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" data-act="scan">Scan for devices</button>
+            <button class="btn ghost" data-act="cmd" data-cmd="CLEAR" data-args="{}">Release devices</button>
+          </div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="panel">
+          <h3>Exploits</h3>
+          <div class="exploits">
+            <div class="exploit"><div><h4>Default login</h4><p>Try the factory login admin / admin.</p></div><button class="btn danger" data-act="exploit" data-kind="creds">Run</button></div>
+            <div class="exploit"><div><h4>Forced overheat</h4><p>Command every thermostat to 99°C.</p></div><button class="btn danger" data-act="exploit" data-kind="overheat">Run</button></div>
+            <div class="exploit"><div><h4>Botnet recruit</h4><p>Enlist the devices in a Mirai-style swarm.</p></div><button class="btn dark" data-act="exploit" data-kind="botnet">Run</button></div>
+            <div class="exploit"><div><h4>Hand hijack</h4><p>Order every phone to raise a hand.</p></div><button class="btn amber" data-act="exploit" data-kind="hack_hand">Run</button></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Network sniffer <small>What any subscriber can read</small></h3>
+          <div id="sniff" class="sniff"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="kick" class="kick hidden" role="alert">
+  <div class="kick-box">
+    <div class="kick-stage" aria-hidden="true"><div class="kick-hat" data-hat data-look="right"></div><span class="flyer">🕵️</span><i class="poof"></i></div>
+    <h2>Kicked out by</h2>
+    <svg class="hd-word" viewBox="0 0 440 104" role="img" aria-label="Houdini"><title>Houdini</title><text x="220" y="80" text-anchor="middle">HOUDINI</text></svg>
+    <p>The owner called Houdini. You are off the network and your commands are ignored.</p>
+    <button class="btn primary lg" data-act="sneak">Sneak back in</button>
+    <p class="tiny" style="opacity:.7">Houdini will still ask every command for the owner’s signature.</p>
+  </div>
+</div>
+
+<div id="magic" class="magic hidden" aria-hidden="true">
+  <div class="magic-card">
+    <div class="hat-wrap" data-hat data-look="show"></div>
+    <div id="magic-burst" class="burst"></div>
+    <svg class="hd-word" viewBox="0 0 440 104" role="img" aria-label="Houdini"><title>Houdini</title><text x="220" y="80" text-anchor="middle">HOUDINI</text></svg>
+    <div id="magic-sub" class="magic-sub"></div>
+  </div>
+</div>
+<div id="confetti" class="confetti" aria-hidden="true"></div>
+
+<div id="modal-qr" class="modal hidden" role="dialog" aria-modal="true" aria-label="Join QR code">
+  <div class="box">
+    <h2 style="font-size:20px">Scan to join the class</h2>
+    <div id="qr-box" class="qr"></div>
+    <div class="join-url" id="qr-url"></div>
+    <p id="qr-warn" class="err hidden"></p>
+    <button class="btn" data-act="qr-close">Close</button>
+  </div>
+</div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="vault.js"></script>
+<script>
+'use strict';
+(() => {
+  /* =====================================================================
+     IoT Live Demo
+     - Every phone is an "IoT device" that talks MQTT through public brokers.
+     - Host and hacker commands are digitally signed (ECDSA P-256). Every phone
+       verifies the signature, so nobody can take those roles by reading the
+       page source or by sending their own packets.
+     - Houdini is the story layer: without Houdini, devices obey any signed
+       sender. With Houdini on guard they obey only the owner (the host) and
+       the intruder (the hacker) is kicked out.
+     ===================================================================== */
+
+  // ---------- Configuration ----------
+  const NS = 'iot-live-2026/v2';
+  const Q = new URLSearchParams(location.search);
+  const DEBUG = Q.has('debug');
+  const CUSTOM_BROKER = /^wss?:\/\//i.test(Q.get('broker') || '') ? Q.get('broker') : null;
+  // Phones connect to ALL of these at once. If one is blocked or down, the demo keeps working.
+  const BROKERS = CUSTOM_BROKER
+    ? [{ name: 'Custom', url: CUSTOM_BROKER }]
+    : [
+        { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
+        { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
+      ];
+  const MQTT_SRC = ['vendor/mqtt.min.js', 'https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js', 'https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js'];
+  const QR_SRC = ['vendor/qrcode.min.js', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'];
+
+  const ATTACKS = ['none', 'host_hand', 'hack_hand', 'creds', 'overheat', 'botnet'];
+  const HACKS = ['hack_hand', 'creds', 'overheat', 'botnet'];
+  const ROLE_ACTS = {
+    host: ['SET_TEMP', 'FLASH', 'TELEMETRY', 'RAISE_HAND', 'CLEAR', 'HOUDINI', 'RESET', 'QUIZ', 'REVEAL', 'DEBRIEF'],
+    hacker: ['EXPLOIT', 'CLEAR'],
+  };
+  const STATEFUL = new Set(['SET_TEMP', 'RAISE_HAND', 'CLEAR', 'HOUDINI', 'RESET', 'QUIZ', 'REVEAL', 'DEBRIEF', 'EXPLOIT']);
+  const EXPLOIT_NAME = { creds: 'Default login', overheat: 'Forced overheat', botnet: 'Botnet recruit', hack_hand: 'Hand hijack' };
+  const QUIZ = [
+    { q: 'The default login attack worked because…', o: ['The Wi-Fi signal was weak', 'The device still used its factory login, admin / admin', 'The phone battery was low', 'The room was too hot'], a: 1,
+      why: 'Attackers try factory logins first. The Mirai botnet (2016) carried a list of about 60 of them and scanned the internet for devices that still used one.' },
+    { q: 'How did Houdini stop the intruder?', o: ['It made the screens brighter', 'It hid the Wi-Fi name', 'It checked who signed every command', 'It turned the thermostat off'], a: 2,
+      why: 'With Houdini on guard, a device obeys only commands signed by its owner. The intruder’s commands still arrive, but they fail the check every time.' },
+    { q: 'What is a botnet?', o: ['A big group of hijacked devices run by one attacker', 'A robot that sells thermostats', 'A very fast kind of Wi-Fi', 'A cloud storage plan'], a: 0,
+      why: 'Hijacked cameras, routers and thermostats can be ordered to flood one target with traffic. Mirai did this to the DNS provider Dyn in October 2016.' },
+  ];
+
+  // ---------- Small helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const enc = new TextEncoder();
+  const b64e = (u8) => btoa(String.fromCharCode(...u8));
+  const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20);
+  const cleanRoom = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+  const uid = () => CLIENT_ID + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const hhmmss = (t = Date.now()) => new Date(t).toLocaleTimeString([], { hour12: false });
+  const canon = (v) =>
+    v === null || typeof v !== 'object' ? JSON.stringify(v)
+    : Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+    : '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  const store = {
+    get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
+    pget(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    pset(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  };
+
+  const CLIENT_ID = 'd' + Math.random().toString(16).slice(2, 10);
+  const ME = { name: '', role: 'login', key: null };
+  let room = cleanRoom(Q.get('room')) || cleanRoom(store.get('room')) || 'IOT-DEMO';
+
+  // ---------- Shared room state (identical on every device) ----------
+  const freshState = () => ({ rev: 0, temp: 22, houdini: false, attack: 'none', by: '', quiz: -1, reveal: false, debrief: false });
+  const S = freshState();
+  const isHacked = () => HACKS.includes(S.attack);
+  const phase = () => (S.houdini ? 'defended' : isHacked() ? 'attack' : 'normal');
+  const lastTs = { host: 0, hacker: 0 };   // replay protection: newest accepted timestamp per role
+  const sentTs = { host: 0, hacker: 0 };
+  const devices = new Map();                // id -> {id,name,role,seen,st,rtt,temp,sim}
+  const hands = [];                         // {name, at}
+  const votes = new Map();                  // q -> Map(id -> {opt,name})
+  const revealed = new Set();
+  const myVotes = {};
+  const pend = new Map();                   // cmd mid -> {t0, acks: Map}
+  const pkLog = [];                         // packet log for the inspector and the sniffer
+  const stats = { rx: 0, forged: 0, blocked: 0, rxTimes: [] };
+  const sims = [];
+
+  // The hacker is shown to everyone else as an "intruder". By default the intruder is
+  // revealed at their first action (scan or attack). Set to true to reveal them on login.
+  const REVEAL_INTRUDER_ON_JOIN = false;
+  let hkActive = false;   // hacker: has made a first move
+  let hkSneaked = false;  // hacker: crept back in after Houdini kicked them out
+  const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🐝', '🦖', '🐳', '🦁', '🐧', '🐨', '🐯', '🦉', '🐢', '🦋', '🐬'];
+  const avatar = (name) => { let h = 7; for (const c of String(name).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVATARS[h % AVATARS.length]; };
+
+  // ---------- Libraries (local first, CDN as a fallback) ----------
+  function loadScript(urls, test) {
+    return new Promise((resolve) => {
+      let i = 0;
+      const next = () => {
+        if (test()) return resolve(true);
+        if (i >= urls.length) return resolve(false);
+        const s = document.createElement('script');
+        s.src = urls[i++]; s.onload = () => (test() ? resolve(true) : next()); s.onerror = next;
+        document.head.appendChild(s);
+      };
+      next();
     });
+  }
 
-    // --- Login & Hidden Special Key Handling ---
-    function previewKeyRole(val) {
-      const key = val.trim().toLowerCase();
-      const fb = document.getElementById('key-feedback');
-      const btn = document.getElementById('btn-login-submit');
-
-      if (!key) {
-        fb.innerHTML = 'Leave blank to join as 📱 <strong>Classmate (IoT Device)</strong>';
-        btn.textContent = 'Join as Classmate (IoT Device)';
-        btn.className = 'w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-sm transition';
-      } else if (HOST_KEYS.includes(key)) {
-        fb.innerHTML = '✅ Host Key Recognized — 🎛️ <strong>Host 1 (Owner)</strong>';
-        btn.textContent = 'Login as Host 1 (Owner)';
-        btn.className = 'w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-sm transition';
-      } else if (HACKER_KEYS.includes(key)) {
-        fb.innerHTML = '✅ Hacker Key Recognized — 💀 <strong>Hacker Terminal</strong>';
-        btn.textContent = 'Login as Hacker Terminal';
-        btn.className = 'w-full bg-slate-900 hover:bg-black text-white font-bold py-3 rounded-xl shadow-sm transition';
-      } else {
-        fb.innerHTML = '🔒 Entering custom access key...';
-        btn.textContent = 'Verify Key & Join';
-        btn.className = 'w-full bg-slate-700 hover:bg-slate-800 text-white font-bold py-3 rounded-xl shadow-sm transition';
-      }
-    }
-
-    function handleLogin(e) {
-      e.preventDefault();
-      const nameVal = document.getElementById('input-name').value.trim();
-      const keyVal = document.getElementById('input-key').value.trim().toLowerCase();
-      const errEl = document.getElementById('login-error');
-
-      if (!nameVal) return;
-      userName = nameVal;
-      errEl.classList.add('hidden');
-
-      if (!keyVal) {
-        enterRole('classmate');
-      } else if (HOST_KEYS.includes(keyVal)) {
-        enterRole('host1');
-      } else if (HACKER_KEYS.includes(keyVal)) {
-        enterRole('hacker');
-      } else {
-        errEl.textContent = 'Invalid Access Key! Classmates should leave the Access Key field blank.';
-        errEl.classList.remove('hidden');
-      }
-    }
-
-    function enterRole(role) {
-      currentRole = role;
-      ['login', 'classmate', 'host1', 'hacker'].forEach(r => {
-        document.getElementById(`view-${r}`).classList.add('hidden');
-      });
-      document.getElementById(`view-${role}`).classList.remove('hidden');
-
-      const badge = document.getElementById('nav-role-badge');
-      const logoutBtn = document.getElementById('btn-logout');
-
-      if (role === 'login') {
-        badge.textContent = 'Login';
-        logoutBtn.classList.add('hidden');
-        resetBodyStyles();
-      } else {
-        logoutBtn.classList.remove('hidden');
-        if (role === 'classmate') {
-          badge.textContent = `📱 ${userName} (IoT Device)`;
-          document.getElementById('device-owner-label').textContent = `Device Owner: ${userName}`;
-        } else if (role === 'host1') {
-          badge.textContent = `🎛️ ${userName} (Host 1)`;
-          document.getElementById('host1-name').textContent = userName;
-        } else if (role === 'hacker') {
-          badge.textContent = `💀 ${userName} (Hacker)`;
-          document.getElementById('hacker-name').textContent = userName;
-        }
-        renderUI();
-      }
-    }
-
-    function logout() {
-      document.getElementById('input-key').value = '';
-      previewKeyRole('');
-      enterRole('login');
-    }
-
-    // --- MQTT & BroadcastChannel Communication ---
-    function changeRoom(val) {
-      roomCode = (val || 'IOT-DEMO').trim().toUpperCase();
-      connectRoom(roomCode);
-    }
-
-    function connectRoom(room) {
-      document.getElementById('nav-room').textContent = room;
-      document.getElementById('qr-room').textContent = room;
-
-      const joinUrl = `${window.location.href.split('?')[0]}?room=${encodeURIComponent(room)}`;
-      document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(joinUrl)}`;
-
-      // Local tab sync fallback
-      if ('BroadcastChannel' in window) {
-        if (localBus) localBus.close();
-        localBus = new BroadcastChannel(`iot_simple_${room}`);
-        localBus.onmessage = (e) => onPacket(e.data.type, e.data.payload);
-      }
-
-      if (typeof mqtt === 'undefined') return;
-      if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
-
-      mqttClient = mqtt.connect(BROKER_URL, { clientId: CLIENT_ID });
-      mqttClient.on('connect', () => {
-        const mb = document.getElementById('mqtt-badge');
-        mb.textContent = 'MQTT Connected';
-        mb.className = 'px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200';
-        mqttClient.subscribe(`iot-simple-2026/${room}/#`);
-        sendPacket('presence', { id: CLIENT_ID, type: 'PING' });
-      });
-
-      mqttClient.on('message', (topic, buf) => {
+  // ---------- Crypto: sign, verify, unlock ----------
+  let PUB = null;
+  const V = () => window.IOT_VAULT;
+  async function importPub(jwk) { return crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); }
+  async function unlock(passphrase) {
+    const pass = String(passphrase).trim().toLowerCase();
+    const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const aes = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64d(V().salt), iterations: V().iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    for (const role of ['host', 'hacker']) {
+      for (const blob of V()[role].blobs) {
         try {
-          onPacket(topic.split('/').pop(), JSON.parse(buf.toString()));
-        } catch (e) {}
+          const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(blob.iv) }, aes, b64d(blob.ct));
+          const jwk = JSON.parse(new TextDecoder().decode(pt));
+          const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+          return { role, key };
+        } catch { /* wrong key for this blob */ }
+      }
+    }
+    return null;
+  }
+  async function sign(body) {
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, ME.key, enc.encode(canon(body)));
+    return { ...body, sig: b64e(new Uint8Array(sig)) };
+  }
+  async function verify(msg) {
+    try {
+      if ((msg.role !== 'host' && msg.role !== 'hacker') || typeof msg.sig !== 'string') return false;
+      const { sig, ...body } = msg;
+      return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, PUB[msg.role], b64d(sig), enc.encode(canon(body)));
+    } catch { return false; }
+  }
+
+  // ---------- Transport: several MQTT brokers at once + same-browser tabs ----------
+  const links = [];
+  let bc = null;
+  let connecting = true;
+  function connectRoom(r) {
+    room = r; store.set('room', r);
+    $('nav-room').textContent = r; $('in-room').value = r;
+    links.forEach((l) => { try { l.client.end(true); } catch {} });
+    links.length = 0; devices.clear(); hands.length = 0; votes.clear(); revealed.clear();
+    Object.assign(S, freshState()); lastTs.host = lastTs.hacker = 0;
+    if ('BroadcastChannel' in window) {
+      if (bc) bc.close();
+      bc = new BroadcastChannel(NS + '/' + r);
+      bc.onmessage = (e) => onWire(e.data.type, e.data.msg);
+    }
+    connecting = true; setTimeout(() => { connecting = false; updateNet(); }, 8000);
+    if (typeof mqtt === 'undefined') { updateNet(); scheduleRender(); return; }
+    BROKERS.forEach((b) => {
+      const link = { name: b.name, up: false, client: null };
+      try {
+        link.client = mqtt.connect(b.url, {
+          clientId: CLIENT_ID + '_' + b.name.toLowerCase(), reconnectPeriod: 3000, connectTimeout: 8000, keepalive: 30, clean: true,
+          will: { topic: `${NS}/${r}/presence`, payload: JSON.stringify({ mid: 'bye-' + CLIENT_ID + '-' + Date.now(), id: CLIENT_ID, bye: 1 }), qos: 0, retain: false },
+        });
+      } catch { updateNet(); return; }
+      link.client.on('connect', () => {
+        link.up = true; connecting = false;
+        link.client.subscribe(`${NS}/${r}/#`, { qos: 1 });
+        if (ME.role !== 'login') sendPresence();
+        updateNet();
+      });
+      ['close', 'offline', 'error'].forEach((ev) => link.client.on(ev, () => { link.up = false; updateNet(); }));
+      link.client.on('message', (topic, buf) => {
+        if (buf.length > 4096) return;
+        let msg; try { msg = JSON.parse(buf.toString()); } catch { return; }
+        onWire(topic.split('/').pop(), msg);
+      });
+      links.push(link);
+    });
+    updateNet(); scheduleRender();
+  }
+  function publish(type, msg, { qos = 0, retain = false, local = true } = {}) {
+    const body = JSON.stringify(msg);
+    for (const l of links) if (l.up) l.client.publish(`${NS}/${room}/${type}`, body, { qos, retain });
+    if (bc) bc.postMessage({ type, msg });
+    if (local) onWire(type, msg);
+  }
+  function updateNet() {
+    const up = links.filter((l) => l.up);
+    const dot = $('net-dot'), txt = $('net-text');
+    if (up.length && up.length === links.length) { dot.className = 'dot ok'; txt.textContent = up.map((l) => l.name).join(' + '); }
+    else if (up.length) { dot.className = 'dot warn'; txt.textContent = up.map((l) => l.name).join(' + ') + ' (one down)'; }
+    else if (connecting && links.length) { dot.className = 'dot warn'; txt.textContent = 'Connecting…'; }
+    else { dot.className = 'dot bad'; txt.textContent = 'Offline: this browser only'; }
+  }
+
+  // ---------- Incoming pipeline (strictly in order) ----------
+  const seen = new Set();
+  let chain = Promise.resolve();
+  function onWire(type, msg) {
+    if (!msg || typeof msg !== 'object' || typeof msg.mid !== 'string' || msg.mid.length > 80 || seen.has(msg.mid)) return;
+    seen.add(msg.mid);
+    if (seen.size > 3000) { let n = 0; for (const k of seen) { seen.delete(k); if (++n > 1000) break; } }
+    chain = chain.then(() => handle(type, msg)).catch((e) => console.error(e));
+  }
+  async function handle(type, msg) {
+    stats.rx++; stats.rxTimes.push(Date.now());
+    switch (type) {
+      case 'presence': return onPresence(msg);
+      case 'cmd': return onCommand(msg);
+      case 'state': return onSnapshot(msg);
+      case 'ack': return onAck(msg);
+      case 'hand': return onHand(msg);
+      case 'vote': return onVote(msg);
+    }
+  }
+  function pk(type, msg, ok) {
+    pkLog.push({ t: Date.now(), type, ok, who: cleanName(msg.name), role: msg.role || '', act: msg.act, args: msg.args, rev: msg.rev, q: msg.q, opt: msg.opt, sig: typeof msg.sig === 'string' ? msg.sig.slice(0, 12) : '' });
+    if (pkLog.length > 80) pkLog.shift();
+  }
+  function rejected(kind, msg, type) {
+    stats.forged++; pk(type || 'cmd', msg, false);
+    if (ME.role === 'host') { hostLog(`Rejected a forged packet (${kind}). Nobody holds a valid signature for it.`, 'bad'); toast('Rejected a forged packet', 'bad'); }
+    scheduleRender();
+  }
+
+  // ---------- Commands: sign, send, verify, apply ----------
+  let sendChain = Promise.resolve();
+  function sendCmd(act, args = {}) {
+    if (!ME.key) return Promise.resolve(null);
+    const run = async () => {
+      const role = ME.role;
+      const ts = Math.max(Date.now(), (lastTs[role] || 0) + 1, (sentTs[role] || 0) + 1); sentTs[role] = ts;
+      const body = { k: 'cmd', mid: uid(), from: CLIENT_ID, role, name: ME.name, ts, act, args };
+      pend.set(body.mid, { t0: performance.now(), acks: new Map(), act });
+      setTimeout(() => pend.delete(body.mid), 20000);
+      publish('cmd', await sign(body), { qos: 1 });
+      return body.mid;
+    };
+    sendChain = sendChain.then(run, run);
+    return sendChain;
+  }
+  async function onCommand(m) {
+    if (!(await verify(m))) return rejected('bad signature', m);
+    if (typeof m.ts !== 'number' || m.ts <= (lastTs[m.role] || 0)) return rejected('replayed or out of order', m);
+    if (!ROLE_ACTS[m.role] || !ROLE_ACTS[m.role].includes(m.act)) return rejected('role not allowed', m);
+    lastTs[m.role] = m.ts;
+    m.name = cleanName(m.name); m.args = m.args && typeof m.args === 'object' ? m.args : {};
+    pk('cmd', m, true);
+    const outcome = applyCommand(m);
+    if (outcome === 'blocked') stats.blocked++;
+    if (ME.role === 'classmate') {
+      $('last-event').textContent = `${hhmmss()}  ${m.role === 'hacker' ? 'Hacker' : 'Host'} ${m.name} ${describe(m)}${outcome === 'blocked' ? ' (blocked)' : ''}`;
+      setTimeout(() => publish('ack', { mid: uid(), id: CLIENT_ID, name: ME.name, cmd: m.mid, out: outcome, st: myStatus(), temp: reading() }, { local: false }), 0);
+    }
+    if (ME.role === 'host') {
+      hostLog(`${m.role === 'hacker' ? 'Intruder' : 'You'} ${m.name} ${describe(m)}${outcome === 'blocked' ? ': blocked by Houdini' : ''}`, outcome === 'blocked' ? 'good' : m.role === 'hacker' ? 'bad' : '');
+      for (const s of sims) setTimeout(() => publish('ack', { mid: uid(), id: s.id, name: s.name, cmd: m.mid, out: outcome, st: simStatus(), temp: S.temp, sim: 1 }, { local: true }), 40 + Math.random() * 110);
+      if (m.act === 'TELEMETRY' && m.from === CLIENT_ID) setTimeout(() => telemetrySummary(m.mid), 1500);
+    }
+    if (m.from === CLIENT_ID && outcome !== 'blocked' && STATEFUL.has(m.act)) await publishSnapshot();
+    scheduleRender();
+  }
+  function applyCommand(m) {
+    const a = m.args;
+    switch (m.act) {
+      case 'SET_TEMP': S.temp = clamp(Number(a.temp) || 22, 16, 30); S.attack = 'none'; S.by = m.name; S.rev++; fx('set', m); return 'ok';
+      case 'FLASH': fx('flash', m); return 'ok';
+      case 'TELEMETRY': fx('telemetry', m); return 'ok';
+      case 'RAISE_HAND': S.attack = 'host_hand'; S.by = m.name; S.rev++; fx('hand', m); return 'ok';
+      case 'CLEAR':
+        if (m.role === 'hacker' && S.houdini) { fx('blocked', m); return 'blocked'; }
+        S.attack = 'none'; if (S.temp > 30) S.temp = 22; S.rev++; fx('set', m); return 'ok';
+      case 'HOUDINI':
+        S.houdini = !!a.on;
+        if (S.houdini) { S.attack = 'none'; if (S.temp > 30) S.temp = 22; }
+        S.rev++; fx(S.houdini ? 'houdini' : 'stand_down', m); return 'ok';
+      case 'RESET': { const r = S.rev + 1; Object.assign(S, freshState()); S.rev = r; revealed.clear(); votes.clear(); Object.keys(myVotes).forEach((k) => delete myVotes[k]); hands.length = 0; fx('set', m); return 'ok'; }
+      case 'QUIZ': S.quiz = Number.isInteger(a.q) && a.q >= -1 && a.q < QUIZ.length ? a.q : -1; S.reveal = false; S.rev++; fx('set', m); return 'ok';
+      case 'REVEAL': if (S.quiz >= 0) { S.reveal = true; revealed.add(S.quiz); } S.rev++; fx('set', m); return 'ok';
+      case 'DEBRIEF': S.debrief = !!a.on; S.rev++; fx('set', m); return 'ok';
+      case 'EXPLOIT':
+        if (S.houdini) { fx('blocked', m); return 'blocked'; }
+        S.attack = EXPLOIT_NAME[a.kind] ? a.kind : 'creds'; if (S.attack === 'overheat') S.temp = 99;
+        S.by = m.name; S.rev++; fx('hack', m); return 'ok';
+    }
+    return 'ignored';
+  }
+  function describe(m) {
+    const a = m.args || {};
+    switch (m.act) {
+      case 'SET_TEMP': return `set the temperature to ${a.temp}°C`;
+      case 'FLASH': return `flashed the smart light (${a.color})`;
+      case 'TELEMETRY': return 'asked every device for a sensor reading';
+      case 'RAISE_HAND': return 'ordered everyone to raise a hand';
+      case 'CLEAR': return 'cleared the screens';
+      case 'HOUDINI': return a.on ? 'called Houdini to guard the room' : 'stood Houdini down';
+      case 'RESET': return 'reset the demo';
+      case 'QUIZ': return a.q < 0 ? 'closed the quiz' : `sent quiz question ${a.q + 1}`;
+      case 'REVEAL': return 'revealed the answer';
+      case 'DEBRIEF': return a.on ? 'showed the debrief' : 'hid the debrief';
+      case 'EXPLOIT': return `launched “${EXPLOIT_NAME[a.kind] || 'exploit'}”`;
+    }
+    return m.act;
+  }
+
+  // ---------- State snapshots: late joiners and reloads recover instantly ----------
+  async function publishSnapshot() {
+    if (!ME.key) return;
+    const body = { k: 'state', mid: uid(), from: CLIENT_ID, role: ME.role, name: ME.name, ts: Date.now(), rev: S.rev, state: { ...S }, lastTs: { ...lastTs } };
+    publish('state', await sign(body), { qos: 1, retain: true });
+  }
+  function sanitizeState(s) {
+    const o = freshState(); if (!s || typeof s !== 'object') return o;
+    o.temp = clamp(Number(s.temp) || 22, 10, 99); o.houdini = !!s.houdini; o.attack = ATTACKS.includes(s.attack) ? s.attack : 'none';
+    o.by = cleanName(s.by); o.quiz = Number.isInteger(s.quiz) && s.quiz >= -1 && s.quiz < QUIZ.length ? s.quiz : -1; o.reveal = !!s.reveal; o.debrief = !!s.debrief;
+    return o;
+  }
+  async function onSnapshot(m) {
+    if (!(await verify(m))) return rejected('bad signature on state', m, 'state');
+    if (Date.now() - m.ts > 6 * 3600e3) return;               // leftover from an old session
+    if (typeof m.rev !== 'number' || m.rev <= S.rev) return;  // we are already up to date
+    Object.assign(S, sanitizeState(m.state)); S.rev = m.rev;
+    for (const r of ['host', 'hacker']) lastTs[r] = Math.max(lastTs[r], Number(m.lastTs?.[r]) || 0);
+    if (S.reveal && S.quiz >= 0) revealed.add(S.quiz);
+    pk('state', m, true);
+    scheduleRender();
+  }
+
+  // ---------- Presence, acknowledgements, hands, votes ----------
+  const myStatus = () => (isHacked() ? 'hacked' : S.houdini ? 'secure' : 'ok');
+  const simStatus = myStatus;
+  const reading = () => (S.attack === 'overheat' ? 99 : +(S.temp + (Math.random() - 0.5) * 0.6).toFixed(1));
+  const intruderKicked = () => ME.role === 'hacker' && S.houdini && !hkSneaked;
+  function sendPresence() {
+    publish('presence', { mid: uid(), id: CLIENT_ID, name: ME.name, role: ME.role, st: myStatus(),
+      act: ME.role === 'hacker' && (hkActive || REVEAL_INTRUDER_ON_JOIN) ? 1 : 0, kick: intruderKicked() ? 1 : 0 });
+  }
+  const isIntruder = (d) => d.role === 'hacker' && d.act;   // shown to the class as an intruder
+  function onPresence(m) {
+    if (m.bye) devices.delete(m.id);
+    else if (typeof m.id === 'string') {
+      const d = devices.get(m.id) || { id: m.id, joined: Date.now() };
+      const wasActive = isIntruder(d) && !d.kick;
+      const role = ['classmate', 'host', 'hacker'].includes(m.role) ? m.role : 'classmate';
+      Object.assign(d, { name: cleanName(m.name) || 'Guest', role, seen: Date.now(), st: ['ok', 'hacked', 'secure'].includes(m.st) ? m.st : 'ok', sim: !!m.sim,
+        act: role === 'hacker' && !!m.act, kick: role === 'hacker' && !!m.kick });
+      devices.set(m.id, d);
+      const nowActive = isIntruder(d) && !d.kick;
+      if (!wasActive && nowActive && d.id !== CLIENT_ID) intruderSpotted(d);
+      if (wasActive && !nowActive && d.kick) d.kickedAt = Date.now();
+    }
+    scheduleRender();
+  }
+  function intruderSpotted(d) {
+    if (ME.role === 'host') { hostLog(`🚨 Intruder detected on the network: ${d.name}`, 'bad'); toast(`🚨 Intruder detected: ${d.name}`, 'bad'); sound('intruder'); }
+    if (ME.role === 'classmate') { vibrate([60, 40, 60]); sound('intruder'); toast(`👀 Unknown device on the network: ${d.name}`, 'bad'); }
+  }
+  function onAck(m) {
+    const p = pend.get(m.cmd); if (!p || typeof m.id !== 'string') return;
+    const rtt = Math.round(performance.now() - p.t0);
+    p.acks.set(m.id, { rtt, out: m.out, temp: m.temp });
+    const d = devices.get(m.id);
+    if (d) { d.rtt = rtt; if (['ok', 'hacked', 'secure'].includes(m.st)) d.st = m.st; if (typeof m.temp === 'number') d.temp = m.temp; d.seen = Date.now(); }
+    scheduleRender();
+  }
+  const lastHand = new Map();
+  function onHand(m) {
+    const now = Date.now();
+    if (now - (lastHand.get(m.id) || 0) < 2000) return;
+    lastHand.set(m.id, now);
+    const name = cleanName(m.name) || 'Guest';
+    hands.unshift({ name, at: now }); if (hands.length > 30) hands.pop();
+    pk('hand', { name, role: 'classmate' }, true);
+    if (ME.role === 'host') { hostLog(`✋ ${name} raised a hand`, 'warn'); sound('ping'); }
+    scheduleRender();
+  }
+  function onVote(m) {
+    const q = m.q, opt = m.opt;
+    if (!Number.isInteger(q) || q < 0 || q >= QUIZ.length || !Number.isInteger(opt) || opt < 0 || opt >= QUIZ[q].o.length) return;
+    if (!votes.has(q)) votes.set(q, new Map());
+    votes.get(q).set(m.id, { opt, name: cleanName(m.name) || 'Guest' });
+    pk('vote', { name: cleanName(m.name), role: 'classmate', q, opt }, true);
+    scheduleRender();
+  }
+
+  // ---------- Effects: vibration, sound, flashes, the 4-step flow ----------
+  let audio = null, soundOn = store.pget('sound') !== 'off';
+  function unlockAudio() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} }
+  function tone(freq, dur, type = 'sine', vol = 0.07, delay = 0) {
+    if (!soundOn || !audio) return;
+    const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur + 0.03);
+  }
+  const SND = {
+    ping: () => tone(660, 0.12),
+    hand: () => { tone(523, 0.12); tone(784, 0.2, 'sine', 0.07, 0.14); },
+    alarm: () => { for (let i = 0; i < 5; i++) tone(i % 2 ? 880 : 620, 0.17, 'square', 0.045, i * 0.2); },
+    blocked: () => { tone(220, 0.14, 'sawtooth', 0.05); tone(180, 0.22, 'sawtooth', 0.05, 0.16); },
+    ok: () => { tone(523, 0.1); tone(659, 0.1, 'sine', 0.07, 0.1); tone(784, 0.22, 'sine', 0.07, 0.2); },
+    magic: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.07, i * 0.1)); tone(1568, 0.5, 'sine', 0.04, 0.45); tone(2093, 0.4, 'sine', 0.03, 0.62); },
+    intruder: () => { tone(880, 0.14, 'square', 0.04); tone(660, 0.14, 'square', 0.04, 0.16); tone(440, 0.3, 'sawtooth', 0.045, 0.32); },
+    kick: () => { tone(140, 0.18, 'square', 0.08); tone(90, 0.3, 'sawtooth', 0.07, 0.1); },
+    cheer: () => { tone(659, 0.1); tone(784, 0.1, 'sine', 0.07, 0.09); tone(988, 0.1, 'sine', 0.07, 0.18); tone(1319, 0.28, 'sine', 0.07, 0.27); },
+  };
+  const sound = (k) => { try { SND[k](); } catch {} };
+  const vibrate = (p) => { if ('vibrate' in navigator) { try { navigator.vibrate(p); } catch {} } };
+  function shake() { document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake'); setTimeout(() => document.body.classList.remove('shake'), 500); }
+  function flashBody(color) {
+    const c = color === 'blue' ? 'fx-blue' : 'fx-green';
+    document.body.classList.remove('fx-green', 'fx-blue'); void document.body.offsetWidth; document.body.classList.add(c);
+    setTimeout(() => document.body.classList.remove(c), 2600);
+  }
+  let bannerTimer = 0;
+  function flashBanner(text) {
+    const b = $('banner-flash'); b.textContent = text; b.classList.remove('hidden');
+    clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.add('hidden'), 4500);
+  }
+  // Houdini the top hat: one drawing, injected into every [data-hat] slot. Eyes follow the pointer.
+  const HAT = `<svg class="hd-hat" viewBox="0 0 260 240" aria-hidden="true" focusable="false">
+    <ellipse cx="130" cy="226" rx="96" ry="9" fill="#000" opacity=".28"/>
+    <g class="hd-body">
+      <path d="M22 174 C20 152 72 144 130 144 C196 144 248 152 250 166 C252 178 238 186 222 190 C194 200 152 206 108 204 C58 202 24 194 22 174Z" fill="url(#hd-brim)"/>
+      <path d="M30 166 C50 152 96 148 130 148" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="4" stroke-linecap="round"/>
+      <path d="M66 34 C62 70 66 120 76 160 C100 176 160 176 184 160 C194 120 198 70 194 34Z" fill="url(#hd-black)"/>
+      <ellipse cx="130" cy="34" rx="64" ry="16" fill="#25272d"/>
+      <ellipse cx="130" cy="36" rx="55" ry="11.5" fill="#040405"/>
+      <path d="M70 30 C84 20 176 20 190 30" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
+      <path d="M73 130 C100 146 160 146 187 130 L184 162 C160 178 100 178 76 162Z" fill="url(#hd-red)"/>
+      <path d="M77 136 C102 150 158 150 183 136" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="3" stroke-linecap="round"/>
+      <path d="M80 48 C76 84 78 114 84 140" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="7" stroke-linecap="round"/>
+      <path d="M184 56 C186 84 186 106 183 122" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="5" stroke-linecap="round"/>
+      <g class="hd-face">
+        <path d="M90 66 Q104 56 120 66" fill="none" stroke="#5a5e6b" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M140 66 Q156 56 170 66" fill="none" stroke="#5a5e6b" stroke-width="3.2" stroke-linecap="round"/>
+        <g class="hd-eye l"><ellipse cx="106" cy="94" rx="17" ry="21" fill="url(#hd-eye)" stroke="#0b0c0f" stroke-width="2.5"/><g class="hd-pupil"><circle cx="106" cy="97" r="10.5" fill="#1a1b21"/><circle cx="106" cy="97" r="6" fill="#050506"/><circle cx="102" cy="92" r="3.4" fill="#fff"/></g></g>
+        <g class="hd-eye r"><ellipse cx="154" cy="94" rx="17" ry="21" fill="url(#hd-eye)" stroke="#0b0c0f" stroke-width="2.5"/><g class="hd-pupil"><circle cx="154" cy="97" r="10.5" fill="#1a1b21"/><circle cx="154" cy="97" r="6" fill="#050506"/><circle cx="150" cy="92" r="3.4" fill="#fff"/></g></g>
+      </g>
+    </g>
+  </svg>`;
+  const mountHats = () => document.querySelectorAll('[data-hat]').forEach((el) => { if (!el.firstChild) el.innerHTML = HAT; });
+  let hatRaf = 0, hatX = 0, hatY = 0;
+  function lookAtPointer() {
+    hatRaf = 0;
+    document.querySelectorAll('.hd-hat').forEach((h) => {
+      if (h.parentElement.dataset.look) return;           // scripted hats (magic show, kick screen) look where the scene says
+      const r = h.getBoundingClientRect(); if (!r.width) return;
+      const clamp = (v) => Math.max(-1, Math.min(1, v)).toFixed(2);
+      h.style.setProperty('--lx', clamp((hatX - (r.left + r.width / 2)) / 180));
+      h.style.setProperty('--ly', clamp((hatY - (r.top + r.height * 0.4)) / 180));
+    });
+  }
+  addEventListener('pointermove', (e) => { hatX = e.clientX; hatY = e.clientY; if (!hatRaf) hatRaf = requestAnimationFrame(lookAtPointer); }, { passive: true });
+  // Sparkles and confetti: little DOM particles that fly out from the centre of a layer.
+  function burst(parent, n, palette, spread = 170, star = false) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let i = 0; i < n; i++) {
+      const s = document.createElement('i'); s.className = 'spark';
+      const ang = Math.random() * Math.PI * 2, dist = spread * (0.4 + Math.random() * 0.85);
+      s.style.setProperty('--dx', Math.cos(ang) * dist + 'px'); s.style.setProperty('--dy', Math.sin(ang) * dist - 40 + 'px');
+      s.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg');
+      s.style.background = palette[i % palette.length]; s.style.animationDelay = (Math.random() * 0.15) + 's';
+      const size = 6 + Math.random() * 8; s.style.width = size + 'px'; s.style.height = (i % 3 ? size : size * 0.5) + 'px';
+      if (star) { s.classList.add('star'); s.style.width = s.style.height = size * 1.7 + 'px'; } else if (i % 4 === 0) s.style.borderRadius = '50%';
+      parent.appendChild(s); setTimeout(() => s.remove(), 2000);
+    }
+  }
+  const GOLD = ['#fff3bf', '#ffd45e', '#f6b13b', '#ffffff', '#ff8794'];
+  const PARTY = ['#ffd400', '#3ddc97', '#5cc8ff', '#ffffff', '#ff7ad9', '#a78bfa'];
+  const confetti = () => burst($('confetti'), 46, PARTY, 240);
+  let magicTimer = 0;
+  function showMagic(sub) {
+    const m = $('magic'); $('magic-sub').textContent = sub;
+    m.classList.remove('hidden', 'play'); void m.offsetWidth; m.classList.add('play');
+    burst($('magic-burst'), 34, GOLD, 230, true); setTimeout(() => burst($('magic-burst'), 22, GOLD, 280, true), 700);
+    clearTimeout(magicTimer); magicTimer = setTimeout(() => m.classList.add('hidden'), 3400);
+  }
+  let flowTimers = [];
+  function animateFlow(note) {
+    const nodes = [...document.querySelectorAll('#flow .flow-node')];
+    flowTimers.forEach(clearTimeout); flowTimers = [];
+    nodes.forEach((n, i) => flowTimers.push(setTimeout(() => { nodes.forEach((x) => x.classList.remove('on')); n.classList.add('on'); }, i * 260)));
+    flowTimers.push(setTimeout(() => nodes.forEach((x) => x.classList.remove('on')), 1350));
+    if (note) $('flow-note').textContent = note;
+  }
+  function fx(kind, m) {
+    if (kind === 'houdini') {
+      if (ME.role === 'hacker') { hkSneaked = false; sendPresence(); sound('kick'); vibrate([200, 80, 200]); tprint(`🎩 Houdini: “You are not on the guest list, ${ME.name}.”`, 'houdini'); }
+      else { showMagic(ME.role === 'host' ? 'The intruder vanished.' : 'The intruder was kicked out. Your device is safe.'); sound('magic'); }
+    }
+    if (kind === 'stand_down' && ME.role === 'hacker') { hkSneaked = false; sendPresence(); }
+    if (ME.role !== 'classmate') return;
+    const who = (m.role === 'hacker' ? 'Intruder ' : 'Host ') + m.name;
+    animateFlow(kind === 'blocked'
+      ? `${who} ${describe(m)}. The signature is not the owner's, so Houdini ignored it.`
+      : `${who} ${describe(m)}. Signature checked, then sent through the broker to this phone.`);
+    switch (kind) {
+      case 'set': vibrate(50); sound('ping'); break;
+      case 'flash': flashBody(m.args.color); vibrate([100, 50, 100]); sound('ping'); break;
+      case 'telemetry': vibrate(40); sound('ping'); break;
+      case 'hand': vibrate([150, 80, 150]); sound('hand'); shake(); break;
+      case 'hack': vibrate([250, 100, 250, 100, 250]); sound('alarm'); shake(); break;
+      case 'blocked': vibrate([40, 40]); sound('blocked'); flashBanner('🎩 Houdini blocked the intruder’s command.'); break;
+      case 'houdini': vibrate([60, 40, 60, 40, 120]); break;
+      case 'stand_down': vibrate(50); sound('ping'); break;
+    }
+  }
+
+  // ---------- Rendering ----------
+  let rt = 0;
+  function scheduleRender() { if (rt) return; rt = setTimeout(() => { rt = 0; render(); }, 30); }
+  const classmates = () => [...devices.values()].filter((d) => d.role === 'classmate');
+  function render() {
+    document.body.dataset.phase = phase();
+    document.body.dataset.role = ME.role;
+    const list = classmates();
+    $('dev-count').textContent = list.length;
+    stats.rxTimes = stats.rxTimes.filter((t) => Date.now() - t < 60000);
+    if (ME.role === 'classmate') renderPhone();
+    if (ME.role === 'host') renderHost(list);
+    if (ME.role === 'hacker') renderHacker(list);
+  }
+  const setStat = (id, big, small) => { const n = $(id); n.firstChild.nodeValue = big; const i = n.querySelector('i'); if (i && small != null) i.textContent = small; };
+  const avgRtt = (list) => { const r = list.map((d) => d.rtt).filter(Number.isFinite); return r.length ? Math.round(r.reduce((a, b) => a + b, 0) / r.length) : null; };
+
+  function renderPhone() {
+    const dial = $('dial-val'), mode = $('dev-mode'), temp = $('dev-temp'), sub = $('dev-sub'), pill = $('dev-pill');
+    const hacked = isHacked();
+    const frac = clamp((S.temp - 10) / 25, 0, 1);
+    dial.setAttribute('stroke-dasharray', `${(frac * 433.5).toFixed(1)} 578.1`);
+    let tText = `${S.temp}°`, mText = 'Heating, auto', sText = 'Working normally', size = '';
+    const hz = { title: '', detail: '' };
+    switch (S.attack) {
+      case 'host_hand': tText = '✋'; mText = 'Command from the host'; sText = 'Raise your hand in class'; break;
+      case 'hack_hand': tText = '✋'; mText = '☢ Hacked: command injected'; sText = 'A hacker is giving the orders'; hz.title = '✋ Raise your hand now'; hz.detail = 'A hacker injected this command'; break;
+      case 'creds': tText = '☢'; mText = '☢ Hacked: admin / admin'; sText = 'The attacker logged in with the factory password'; hz.title = 'Device hacked'; hz.detail = 'Breached with the default login admin / admin'; break;
+      case 'overheat': tText = '99°'; mText = '☢ Hacked: overheat'; sText = 'Heating stuck at maximum'; hz.title = '🔥 Critical overheat: 99°C'; hz.detail = 'The thermostat was forced to maximum'; break;
+      case 'botnet': tText = 'BOT-042'; size = '34px'; mText = '☢ Hacked: botnet node'; sText = 'Sending traffic to a target'; hz.title = 'Hijacked botnet node #042'; hz.detail = 'Enlisted in a Mirai-style swarm'; break;
+    }
+    mode.textContent = mText; temp.textContent = tText; temp.style.fontSize = size; sub.textContent = sText;
+    $('hazard').classList.toggle('hidden', !hacked);
+    if (hacked) { $('hz-title').textContent = hz.title; $('hz-detail').textContent = hz.detail; }
+    const bs = $('banner-state');
+    bs.classList.toggle('hidden', S.attack !== 'host_hand'); bs.textContent = '✋ Raise your hand now!';
+    pill.className = 'pill ' + (hacked ? 'bad' : S.houdini ? 'safe' : 'ok');
+    pill.textContent = hacked ? '☢ Hacked' : S.houdini ? '🎩 Guarded' : 'Online';
+    const row = (id, text, good) => { const n = $(id); n.textContent = text; n.className = good ? 'good' : 'bad'; };
+    row('sec-creds', S.houdini ? 'admin_sec / ••••••••' : 'admin / admin', S.houdini);
+    row('sec-auth', S.houdini ? 'Owner only (signed)' : 'Anyone', S.houdini);
+    row('sec-guard', S.houdini ? 'Houdini on duty' : 'None', S.houdini);
+    row('sec-fw', S.houdini ? '1.1 (updated)' : '1.0 (outdated)', S.houdini);
+    $('dev-owner').textContent = `${avatar(ME.name)} ${ME.name}'s device`;
+    // The host is the owner, never a device: shown only as who is in charge.
+    const owner = [...devices.values()].find((d) => d.role === 'host');
+    const ol = $('owner-line'); ol.classList.toggle('hidden', !owner); if (owner) ol.textContent = `Owner: 🎛 ${owner.name}`;
+    // The hacker is shown to the class as an intruder, from their first move until Houdini kicks them out.
+    const intr = [...devices.values()].filter((d) => isIntruder(d) && !d.kick);
+    const ib = $('intruder-banner'); ib.classList.toggle('hidden', !intr.length);
+    if (intr.length) ib.textContent = `👀 Unknown device on the network: ${intr.map((d) => d.name).join(', ')}`;
+    const b = document.body.classList;
+    b.toggle('fx-hand', S.attack === 'host_hand' || S.attack === 'hack_hand');
+    b.toggle('fx-overheat', S.attack === 'overheat');
+    b.toggle('fx-botnet', S.attack === 'botnet');
+    renderPhoneQuiz();
+    $('debrief-card').classList.toggle('hidden', !S.debrief);
+    const pl = $('pk-list'), items = pkLog.filter((p) => p.type === 'cmd' || p.type === 'state').slice(-5).reverse();
+    const sig = items.map((p) => p.t + p.ok).join();
+    if (pl.dataset.sig !== sig) {
+      pl.dataset.sig = sig; pl.textContent = '';
+      if (!items.length) pl.appendChild(el('div', 'pk', 'No packets yet.'));
+      for (const p of items) {
+        const d = el('div', 'pk');
+        const head = el('b', '', p.type === 'state' ? `state snapshot (rev ${p.rev})` : `${p.act} ${p.args && Object.keys(p.args).length ? JSON.stringify(p.args) : ''}`);
+        d.append(head, document.createTextNode(` from ${p.role} ${p.who} · `), el('span', p.ok ? 'okc' : 'badc', p.ok ? '✓ signature verified' : '✗ signature rejected'), document.createTextNode(` · sig ${p.sig}…`));
+        pl.appendChild(d);
+      }
+    }
+  }
+  let quizSig = '';
+  const celebrated = new Set();
+  function renderPhoneQuiz() {
+    const card = $('quiz-card');
+    if (S.quiz < 0) { card.classList.add('hidden'); quizSig = ''; return; }
+    card.classList.remove('hidden');
+    const sig = [S.quiz, S.reveal, myVotes[S.quiz]].join('|');
+    if (sig === quizSig) return;
+    quizSig = sig;
+    const q = QUIZ[S.quiz];
+    $('quiz-title').textContent = `Question ${S.quiz + 1} of ${QUIZ.length}: ${q.q}`;
+    const box = $('quiz-opts'); box.textContent = '';
+    q.o.forEach((text, i) => {
+      const b = el('button', 'opt', text); b.type = 'button'; b.dataset.act = 'vote'; b.dataset.opt = String(i);
+      if (myVotes[S.quiz] === i) b.classList.add('sel');
+      if (S.reveal) { b.disabled = true; if (i === q.a) b.classList.add('right'); else if (myVotes[S.quiz] === i) b.classList.add('wrong'); }
+      box.appendChild(b);
+    });
+    const why = $('quiz-why'); why.classList.toggle('hidden', !S.reveal); why.textContent = S.reveal ? q.why : '';
+    if (S.reveal && myVotes[S.quiz] === q.a && !celebrated.has(S.quiz)) { celebrated.add(S.quiz); confetti(); sound('cheer'); vibrate([40, 30, 40]); }
+  }
+
+  function renderHost(list) {
+    document.querySelectorAll('#phases .phase').forEach((p) => p.classList.toggle('now', p.dataset.p === phase()));
+    const hacked = list.filter((d) => d.st === 'hacked').length, rtt = avgRtt(list);
+    setStat('st-devices', String(list.length)); setStat('st-rtt', rtt == null ? '–' : String(rtt)); setStat('st-hacked', String(hacked), `of ${list.length}`);
+    setStat('st-rate', String(stats.rxTimes.length)); setStat('st-forged', String(stats.forged));
+    $('host-hazard').classList.toggle('hidden', !isHacked() || S.houdini);
+    $('btn-houdini').textContent = S.houdini ? 'Stand Houdini down' : '🎩 Activate Houdini';
+    $('btn-houdini').className = 'btn ' + (S.houdini ? '' : 'good');
+    $('btn-debrief').textContent = S.debrief ? 'Hide debrief' : 'Show debrief';
+    const simBtn = document.querySelector('[data-act="sims-add"]'); simBtn.textContent = sims.length ? 'Remove practice devices' : '+5 practice devices';
+    renderWall(list);
+    renderIntruders();
+    $('wall-sub').textContent = list.length ? `${list.length} in the room` : 'Every phone in the room';
+    // hands
+    const h = $('hands'); h.textContent = '';
+    for (const x of hands.slice(0, 12)) { const r = el('div'); r.append(el('b', '', x.name), el('span', 'mute mono tiny', hhmmss(x.at))); h.appendChild(r); }
+    $('hands-sub').textContent = hands.length ? `${hands.length} so far` : 'Nobody yet';
+    renderHostQuiz();
+  }
+  // Tiles are updated in place (never rebuilt), so a new classmate pops in once and nothing flickers.
+  const tiles = new Map();
+  function renderWall(list) {
+    const wall = $('wall'), ids = new Set(list.map((d) => d.id));
+    for (const [id, t] of tiles) if (!ids.has(id)) { t.remove(); tiles.delete(id); }
+    $('wall-empty').classList.toggle('hidden', list.length > 0);
+    for (const d of list) {
+      let t = tiles.get(d.id);
+      if (!t) {
+        t = el('div', 'tile pop');
+        const t1 = el('div', 't1'), t2 = el('div', 't2');
+        t1.append(el('span', 'av'), el('span', 'nm')); t2.append(el('span', 'st'), el('span', 'rtt'));
+        t.append(el('span', 'simtag'), t1, t2); wall.appendChild(t); tiles.set(d.id, t);
+      }
+      t.dataset.st = d.st || 'ok'; t.classList.toggle('sim', !!d.sim);
+      t.querySelector('.simtag').textContent = d.sim ? 'practice' : '';
+      t.querySelector('.av').textContent = avatar(d.name);
+      t.querySelector('.nm').textContent = d.name;
+      t.querySelector('.st').textContent = d.st === 'hacked' ? '☢ hacked' : d.st === 'secure' ? '🎩 guarded' : 'online';
+      t.querySelector('.rtt').textContent = Number.isFinite(d.rtt) ? `${d.rtt} ms` : '– ms';
+      t.classList.toggle('hand', hands.some((h) => h.name === d.name && Date.now() - h.at < 8000));
+    }
+  }
+  // The hacker is not a device. They show up here as an intruder, and vanish in a puff when Houdini kicks them out.
+  const itiles = new Map();
+  function renderIntruders() {
+    const strip = $('intruders'), now = Date.now();
+    const list = [...devices.values()].filter((d) => isIntruder(d) && (!d.kick || now - (d.kickedAt || 0) < 1600));
+    const ids = new Set(list.map((d) => d.id));
+    for (const [id, t] of itiles) if (!ids.has(id)) { t.remove(); itiles.delete(id); }
+    for (const d of list) {
+      let t = itiles.get(d.id);
+      if (!t) {
+        t = el('div', 'intruder');
+        const body = el('div', 'i-body'); body.append(el('div', 'glitch', 'Intruder detected'), el('div', 'nm'), el('div', 'sub'));
+        t.append(el('span', 'radar'), el('span', 'skull', '🕵️'), body); strip.appendChild(t); itiles.set(d.id, t);
+      }
+      t.classList.toggle('vanish', !!d.kick);
+      t.querySelector('.nm').textContent = d.name;
+      t.querySelector('.sub').textContent = d.kick ? 'Kicked out by Houdini' : 'Unknown device on the network. It is not one of ours.';
+      t.querySelector('.glitch').textContent = d.kick ? 'Intruder vanished' : 'Intruder detected';
+    }
+    strip.classList.toggle('hidden', !list.length);
+    if (list.some((d) => d.kick)) setTimeout(scheduleRender, 1700);
+    const live = list.filter((d) => !d.kick);
+    $('intruder-chip').classList.toggle('hidden', !live.length);
+    if (live.length) $('intruder-name').textContent = live.map((d) => d.name).join(', ');
+  }
+  function renderHostQuiz() {
+    const bars = $('quiz-bars'); bars.textContent = '';
+    const q = S.quiz >= 0 ? QUIZ[S.quiz] : null;
+    $('quiz-sub').textContent = q ? `Question ${S.quiz + 1} of ${QUIZ.length}` : 'Not started';
+    $('host-quiz-q').textContent = q ? q.q : 'Pick a question to send it to every phone.';
+    $('btn-reveal').disabled = !q || S.reveal;
+    if (q) {
+      const tally = q.o.map(() => 0); const vs = votes.get(S.quiz);
+      if (vs) for (const v of vs.values()) tally[v.opt]++;
+      const total = tally.reduce((a, b) => a + b, 0) || 1;
+      q.o.forEach((text, i) => {
+        const b = el('div', 'bar' + (S.reveal && i === q.a ? ' right' : ''));
+        b.append(el('span', '', text), el('span', 'mono', String(tally[i])));
+        const tr = el('div', 'track'), f = el('div', 'fill'); f.style.width = `${(tally[i] / total) * 100}%`; tr.appendChild(f); b.appendChild(tr);
+        bars.appendChild(b);
       });
     }
+    const score = new Map();
+    for (const qi of revealed) for (const v of (votes.get(qi) || new Map()).values()) if (v.opt === QUIZ[qi].a) score.set(v.name, (score.get(v.name) || 0) + 1);
+    const top = [...score.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+    $('leader').textContent = top.length ? 'Top scores: ' + top.map(([n, s]) => `${n} ${s}`).join(' · ') : '';
+  }
+  function hostLog(text, cls = '') {
+    const box = $('host-log'); const d = el('div', cls, `${hhmmss()}  ${text}`);
+    box.prepend(d); while (box.children.length > 60) box.lastChild.remove();
+  }
+  function telemetrySummary(mid) {
+    const p = pend.get(mid); if (!p) return;
+    const acks = [...p.acks.values()];
+    if (!acks.length) { hostLog('Telemetry: no device answered.', 'warn'); return; }
+    const t = acks.reduce((a, b) => a + (b.temp || 0), 0) / acks.length, r = acks.reduce((a, b) => a + b.rtt, 0) / acks.length;
+    hostLog(`Telemetry: ${acks.length} devices answered. Average ${t.toFixed(1)}°C, average round trip ${Math.round(r)} ms.`, 'good');
+  }
 
-    function sendPacket(type, payload) {
-      const data = { ...payload, msgId: CLIENT_ID + '_' + Date.now() + '_' + Math.random() };
-      onPacket(type, data);
-      if (localBus) localBus.postMessage({ type, payload: data });
-      if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(`iot-simple-2026/${roomCode}/${type}`, JSON.stringify(data));
+  function renderHacker(list) {
+    const owned = list.filter((d) => d.st === 'hacked').length, rtt = avgRtt(list);
+    setStat('hk-targets', String(list.length)); setStat('hk-owned', String(owned)); setStat('hk-blocked-n', String(stats.blocked)); setStat('hk-rtt', rtt == null ? '–' : String(rtt));
+    $('hk-blocked').classList.toggle('hidden', !S.houdini || intruderKicked());
+    $('kick').classList.toggle('hidden', !intruderKicked());
+    const sn = $('sniff'), items = pkLog.filter((p) => p.type !== 'state').slice(-25).reverse();
+    const sig = items.map((p) => p.t + p.type + p.ok).join();
+    if (sn.dataset.sig === sig) return;
+    sn.dataset.sig = sig; sn.textContent = '';
+    if (!items.length) sn.appendChild(el('div', '', 'Listening on the room topic. Nothing seen yet.'));
+    for (const p of items) {
+      const d = el('div');
+      const what = p.type === 'cmd' ? `${p.act} ${p.args && Object.keys(p.args).length ? JSON.stringify(p.args) : ''}` : p.type === 'hand' ? 'raise-hand' : p.type === 'vote' ? `answer to Q${p.q + 1}` : p.type;
+      d.append(document.createTextNode(`${hhmmss(p.t)} `), el('b', '', what), document.createTextNode(` from ${p.who || p.role || '?'}${p.type === 'cmd' ? (p.ok ? ' · signed ' + p.sig + '…' : ' · REJECTED') : ''}`));
+      sn.appendChild(d);
+    }
+  }
+
+  // ---------- Hacker terminal (a simulation: it only sends signed demo commands) ----------
+  const EXPLOIT_LINES = {
+    creds: { pre: [['$ try-login --user admin --pass admin --all', 'dim'], ['[*] Looking for devices that still use a factory login…', '']], ok: '[+] admin / admin accepted. Full control.' },
+    overheat: { pre: [['$ send SET_TEMP=99 --all', 'dim'], ['[*] Building the command and sending it to every thermostat…', '']], ok: '[+] Thermostats locked at 99°C.' },
+    botnet: { pre: [['$ recruit --payload mirai-style.bin --all', 'dim'], ['[*] Uploading the bot payload (simulated)…', ''], ['[*] Registering each device with the command server (simulated)…', '']], ok: '[+] Devices enlisted. Waiting for orders.' },
+    hack_hand: { pre: [['$ send RAISE_HAND --all', 'dim'], ['[*] Injecting the command into the room…', '']], ok: '[+] Every phone obeyed.' },
+  };
+  function tprint(text, cls = '') { const t = $('term'); const d = el('div', cls, text); t.appendChild(d); t.scrollTop = t.scrollHeight; }
+  let hackBusy = false;
+  async function runExploit(kind) {
+    if (hackBusy || !ME.key) return; hackBusy = true;
+    document.querySelectorAll('[data-act="exploit"],[data-act="scan"]').forEach((b) => (b.disabled = true));
+    firstMove();
+    try {
+      const sc = EXPLOIT_LINES[kind];
+      for (const [t, c] of sc.pre) { tprint(t, c); await sleep(450); }
+      const mid = await sendCmd('EXPLOIT', { kind });
+      await sleep(1500);
+      const acks = [...(pend.get(mid)?.acks.values() || [])];
+      const blocked = acks.filter((a) => a.out === 'blocked').length;
+      const avg = acks.length ? Math.round(acks.reduce((a, b) => a + b.rtt, 0) / acks.length) : 0;
+      if (!acks.length) tprint('[!] No device answered. Is anyone connected?', 'warn');
+      else if (blocked) {
+        tprint(`[-] ${blocked} of ${acks.length} devices rejected the command. The signature is not the owner's.`, 'bad');
+        tprint(`🎩 Houdini: “Nice try, ${ME.name}. Your signature is not on my list.”`, 'houdini'); sound('blocked');
       }
+      else tprint(`${sc.ok}  ${acks.length} devices, average round trip ${avg} ms`, 'ok');
+    } finally {
+      hackBusy = false;
+      document.querySelectorAll('[data-act="exploit"],[data-act="scan"]').forEach((b) => (b.disabled = false));
     }
-
-    function onPacket(type, data) {
-      if (!data || !data.msgId || seenIds.has(data.msgId)) return;
-      seenIds.add(data.msgId);
-
-      if (type === 'presence') {
-        devices.set(data.id, Date.now());
-        updateCounter();
-      } else if (type === 'command') {
-        processCommand(data);
+  }
+  // The hacker stays hidden until their first move. Then the class sees an intruder on the network.
+  function firstMove() { if (!hkActive) { hkActive = true; sendPresence(); } }
+  async function scan() {
+    if (hackBusy) return; hackBusy = true;
+    document.querySelectorAll('[data-act="exploit"],[data-act="scan"]').forEach((b) => (b.disabled = true));
+    firstMove();
+    try {
+      const list = classmates();
+      tprint(`$ scan room ${room}`, 'dim'); await sleep(350);
+      if (!list.length) { tprint('[!] No devices found. Ask the class to join.', 'warn'); return; }
+      for (const [i, d] of list.slice(0, 10).entries()) {
+        tprint(`10.0.0.${10 + i}  thermostat-${d.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'device'}  1883/tcp open`); await sleep(150);
+        tprint(`   login admin:admin → ${S.houdini ? 'rejected (Houdini changed it)' : 'accepted'}`, S.houdini ? 'bad' : 'ok'); await sleep(130);
       }
+      if (list.length > 10) tprint(`… and ${list.length - 10} more`, 'dim');
+    } finally {
+      hackBusy = false;
+      document.querySelectorAll('[data-act="exploit"],[data-act="scan"]').forEach((b) => (b.disabled = false));
     }
+  }
 
-    function updateCounter() {
-      document.getElementById('device-counter').textContent = Math.max(devices.size, 1);
+  // ---------- UI plumbing ----------
+  function toast(text, cls = '') {
+    const t = el('div', 'toast ' + cls, text); $('toasts').appendChild(t); setTimeout(() => t.remove(), 4200);
+  }
+  function joinUrl() {
+    return location.origin + location.pathname + '?room=' + encodeURIComponent(room) + (CUSTOM_BROKER ? '&broker=' + encodeURIComponent(CUSTOM_BROKER) : '');
+  }
+  function openQr() {
+    const url = joinUrl(); $('qr-url').textContent = url;
+    const box = $('qr-box'); box.textContent = '';
+    try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); }
+    catch { box.textContent = 'QR library unavailable. Share the link below instead.'; }
+    const bad = location.protocol === 'file:' || /^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname);
+    const w = $('qr-warn'); w.classList.toggle('hidden', !bad);
+    if (bad) w.textContent = 'Phones cannot open this address. Present from your deployed link (for example your Vercel URL).';
+    $('modal-qr').classList.remove('hidden');
+  }
+  function setSoundLabel() { $('btn-sound').textContent = soundOn ? '🔊 On' : '🔇 Off'; }
+  let wake = null;
+  async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch {} }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ME.role === 'classmate') keepAwake(); });
+
+  function enterRole(role) {
+    ME.role = role;
+    ['login', 'classmate', 'host', 'hacker'].forEach((r) => $('view-' + r).classList.toggle('hidden', r !== role));
+    const badge = $('role-badge');
+    badge.textContent = role === 'login' ? 'Not joined' : role === 'classmate' ? `${avatar(ME.name)} ${ME.name}` : role === 'host' ? `🎛 ${ME.name} · owner` : `🕵️ ${ME.name} · intruder`;
+    $('btn-logout').classList.toggle('hidden', role === 'login');
+    document.body.classList.remove('fx-hand', 'fx-overheat', 'fx-botnet', 'fx-green', 'fx-blue');
+    hkActive = false; hkSneaked = false;
+    if (role === 'classmate') keepAwake();
+    if (role === 'hacker' && !$('term').childElementCount) { tprint('Training simulation. Nothing here touches a real device.', 'dim'); tprint('Press “Scan for devices” to begin.', 'dim'); }
+    if (role !== 'login') sendPresence();
+    scheduleRender();
+  }
+  async function onLogin(e) {
+    e.preventDefault(); unlockAudio();
+    const name = cleanName($('in-name').value); if (!name) return;
+    const err = $('login-err'), btn = $('btn-join'), keyRaw = $('in-key').value;
+    err.classList.add('hidden');
+    const wanted = cleanRoom($('in-room').value) || 'IOT-DEMO';
+    if (wanted !== room) connectRoom(wanted);
+    let role = 'classmate', key = null;
+    if (keyRaw.trim()) {
+      btn.disabled = true; btn.textContent = 'Checking the key…';
+      await sleep(30);
+      const r = await unlock(keyRaw);
+      btn.disabled = false; btn.textContent = 'Join as a device';
+      if (!r) { err.textContent = 'That access key does not match. Classmates can leave it empty.'; err.classList.remove('hidden'); return; }
+      role = r.role; key = r.key;
     }
+    ME.name = name; ME.key = key; store.set('name', name);
+    $('in-key').value = '';
+    enterRole(role);
+  }
+  function logout() {
+    publish('presence', { mid: uid(), id: CLIENT_ID, bye: 1 });
+    devices.delete(CLIENT_ID); ME.key = null; ME.name = '';
+    enterRole('login'); $('in-name').value = store.get('name') || '';
+  }
 
-    // --- Classmate Action: Raise Hand ---
-    function classmateRaiseHand() {
-      sendPacket('command', { action: 'STUDENT_RAISED_HAND', by: userName || 'Classmate' });
-    }
+  const ACT = {
+    qr: openQr,
+    'qr-close': () => $('modal-qr').classList.add('hidden'),
+    sound: () => { soundOn = !soundOn; store.pset('sound', soundOn ? 'on' : 'off'); setSoundLabel(); unlockAudio(); if (soundOn) sound('ping'); },
+    fullscreen: () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch {} },
+    logout,
+    raise: () => {
+      const b = $('btn-raise'); if (b.disabled) return;
+      publish('hand', { mid: uid(), id: CLIENT_ID, name: ME.name }); vibrate(30); sound('ping');
+      b.disabled = true; b.textContent = '✓ Sent to the host';
+      setTimeout(() => { b.disabled = false; b.textContent = '✋ Raise hand: tell the host'; }, 3000);
+    },
+    cmd: (b) => { let args = {}; try { args = JSON.parse(b.dataset.args || '{}'); } catch {} sendCmd(b.dataset.cmd, args); },
+    'houdini-on': () => sendCmd('HOUDINI', { on: true }),
+    'houdini-toggle': () => sendCmd('HOUDINI', { on: !S.houdini }),
+    sneak: () => {
+      hkSneaked = true; sendPresence();
+      tprint('[*] Sneaking back in with a stolen session…', 'dim');
+      tprint('[!] Houdini is still watching. Every command needs the owner’s signature.', 'warn');
+      scheduleRender();
+    },
+    debrief: () => sendCmd('DEBRIEF', { on: !S.debrief }),
+    quiz: (b) => sendCmd('QUIZ', { q: Number(b.dataset.q) }),
+    reveal: () => sendCmd('REVEAL', {}),
+    vote: (b) => {
+      if (S.quiz < 0 || S.reveal) return;
+      const opt = Number(b.dataset.opt); myVotes[S.quiz] = opt; vibrate(20);
+      publish('vote', { mid: uid(), id: CLIENT_ID, name: ME.name, q: S.quiz, opt });
+      renderPhoneQuiz();
+    },
+    scan, exploit: (b) => runExploit(b.dataset.kind),
+    'sims-add': () => {
+      if (sims.length) { for (const s of sims) { publish('presence', { mid: uid(), id: s.id, bye: 1 }); } sims.length = 0; return; }
+      const names = ['Ada', 'Linus', 'Grace', 'Alan', 'Margaret'];
+      names.forEach((n, i) => sims.push({ id: 'sim-' + CLIENT_ID + '-' + i, name: n }));
+      heartbeat();
+    },
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const fn = ACT[b.dataset.act]; if (fn) fn(b);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('modal-qr').classList.add('hidden'); });
 
-    // --- Host 1 Actions (Phase 1 & Phase 3) ---
-    function hostCommandRaiseHand() {
-      sendPacket('command', { action: 'RAISE_HAND', by: userName || 'Host 1', role: 'host1' });
-    }
+  function heartbeat() {
+    if (ME.role !== 'login') sendPresence();
+    if (ME.role === 'host') for (const s of sims) publish('presence', { mid: uid(), id: s.id, name: s.name, role: 'classmate', st: simStatus(), sim: 1 });
+    const now = Date.now();
+    for (const [id, d] of devices) if (id !== CLIENT_ID && now - d.seen > 12000) devices.delete(id);
+    scheduleRender();
+  }
 
-    function hostSetTemp(temp) {
-      sendPacket('command', { action: 'SET_TEMP', temp, by: userName || 'Host 1' });
-    }
-
-    function hostFlash(color) {
-      sendPacket('command', { action: 'FLASH', color, by: userName || 'Host 1' });
-    }
-
-    function hostSimulateTelemetry() {
-      sendPacket('command', { action: 'TELEMETRY', by: userName || 'Host 1' });
-    }
-
-    function hostToggleSecurity() {
-      sendPacket('command', { action: 'TOGGLE_PATCH', patched: !state.patched, by: userName || 'Host 1' });
-    }
-
-    // --- Host 2 Hacker Actions (Phase 2) ---
-    function runExploit(exploitType) {
-      sendPacket('command', { action: 'EXPLOIT', exploitType, by: userName || 'Hacker' });
-    }
-
-    // --- Central Command Processor ---
-    function processCommand(cmd) {
-      animateIoTSteps();
-
-      if (cmd.action === 'RAISE_HAND') {
-        state.isHacked = false;
-        state.attack = 'host_raise_hand';
-        state.commandBy = cmd.by;
-        vibrate([150, 80, 150]);
-        logEvent(`✋ Host (${cmd.by}) commanded everyone to RAISE HAND!`);
-        renderUI();
-      }
-
-      else if (cmd.action === 'STUDENT_RAISED_HAND') {
-        vibrate(50);
-        logEvent(`✋ Classmate "${cmd.by}" raised their hand!`);
-        logHacker(`[SNIFFER] Classmate "${cmd.by}" sent Raise Hand signal.`);
-      }
-
-      else if (cmd.action === 'SET_TEMP') {
-        state.temp = cmd.temp;
-        state.isHacked = false;
-        state.attack = 'none';
-        vibrate(50);
-        logEvent(`Host (${cmd.by}) set temperature to ${cmd.temp}°C`);
-        renderUI();
-      }
-
-      else if (cmd.action === 'FLASH') {
-        vibrate([100, 50, 100]);
-        logEvent(`Host (${cmd.by}) flashed smart light (${cmd.color})`);
-        if (currentRole === 'classmate') {
-          const body = document.getElementById('app-body');
-          body.classList.remove('state-flash-green', 'state-flash-blue');
-          void body.offsetWidth;
-          body.classList.add(cmd.color === 'green' ? 'state-flash-green' : 'state-flash-blue');
-        }
-      }
-
-      else if (cmd.action === 'TELEMETRY') {
-        vibrate(40);
-        logEvent(`Telemetry synced: Sensor -> Network -> Cloud -> UI (${state.temp}°C)`);
-      }
-
-      else if (cmd.action === 'TOGGLE_PATCH') {
-        state.patched = cmd.patched;
-        if (state.patched) {
-          state.isHacked = false;
-          state.attack = 'none';
-          if (state.temp > 40) state.temp = 22;
-          logEvent(`Security Patch ENABLED by ${cmd.by}. Default passwords changed!`);
-          logHacker(`[!] Target patched security & disabled default admin/admin.`);
-        } else {
-          logEvent(`Security Patch DISABLED. Devices vulnerable.`);
-        }
-        renderUI();
-      }
-
-      else if (cmd.action === 'EXPLOIT') {
-        // Phase 3 Check: Block if security patch is enabled
-        if (state.patched) {
-          vibrate([40, 40]);
-          showBlockedAlert();
-          return;
-        }
-
-        // Phase 2: Execute Exploit on Vulnerable Devices -> Mark as HACKED!
-        state.isHacked = true;
-        state.attack = cmd.exploitType;
-        state.commandBy = cmd.by;
-
-        if (cmd.exploitType === 'raise_hand') {
-          vibrate([200, 80, 200, 80, 200]);
-          logEvent(`☢️ HACKED! Unauthorized "RAISE YOUR HAND" command injected!`);
-          logHacker(`[+] HACKED! Injected "RAISE YOUR HAND" command to all connected phones!`);
-        } else if (cmd.exploitType === 'creds') {
-          vibrate([150, 70, 150]);
-          logEvent(`☢️ HACKED! Attacker logged in with default admin/admin!`);
-          logHacker(`[+] Exploit 1 Success: Device HACKED via default admin/admin.`);
-        } else if (cmd.exploitType === 'overheat') {
-          state.temp = 99;
-          vibrate([250, 100, 250, 100, 250]);
-          logEvent(`☢️ HACKED! ALARM: CRITICAL OVERHEAT: 99°C!`);
-          logHacker(`[+] Exploit 2 Success: Forced CRITICAL OVERHEAT: 99°C.`);
-        } else if (cmd.exploitType === 'botnet') {
-          vibrate([300, 100, 300]);
-          logEvent(`☢️ HACKED! HIJACKED BOTNET NODE #042`);
-          logHacker(`[+] Exploit 3 Success: Enlisted devices into Mirai Botnet.`);
-        }
-        renderUI();
-      }
-    }
-
-    function showBlockedAlert() {
-      const msg = 'ATTACK BLOCKED: ENCRYPTED / DEFAULT PASSWORDS CHANGED';
-      logEvent(msg);
-      logHacker(`[-] ${msg}`);
-
-      document.getElementById('hacker-blocked-alert').classList.remove('hidden');
-
-      const hazardBox = document.getElementById('hazard-hacked-box');
-      hazardBox.classList.add('hidden');
-
-      const banner = document.getElementById('device-banner');
-      banner.className = 'rounded-2xl p-4 font-bold text-center shadow-md bg-emerald-600 text-white border-2 border-emerald-800';
-      banner.textContent = `🛡️ ${msg}`;
-      banner.classList.remove('hidden');
-    }
-
-    // --- UI Rendering ---
-    function resetBodyStyles() {
-      document.getElementById('app-body').classList.remove(
-        'state-raise-hand', 'state-overheat', 'state-botnet', 'state-flash-green', 'state-flash-blue'
-      );
-    }
-
-    function renderUI() {
-      resetBodyStyles();
-      const body = document.getElementById('app-body');
-      const hazardBox = document.getElementById('hazard-hacked-box');
-      const hazardTitle = document.getElementById('hazard-title');
-      const hazardDetail = document.getElementById('hazard-detail');
-      const banner = document.getElementById('device-banner');
-      const card = document.getElementById('device-card');
-      const connPill = document.getElementById('device-conn-pill');
-      const screenBox = document.getElementById('device-screen-box');
-
-      // 1. Update Classmate Device View
-      document.getElementById('device-temp').textContent = `${state.temp}°C`;
-      document.getElementById('device-creds').textContent = state.patched
-        ? 'Username: admin_sec | Password: •••••••• (Changed)'
-        : 'Username: admin | Password: admin';
-      document.getElementById('device-creds').className = state.patched ? 'font-bold text-emerald-700' : 'font-bold text-amber-700';
-
-      document.getElementById('device-enc').textContent = state.patched
-        ? 'TLS Encrypted & Patched'
-        : 'Unpatched (Default Auth)';
-      document.getElementById('device-enc').className = state.patched ? 'font-bold text-emerald-700' : 'font-bold text-amber-700';
-
-      // Default unhacked styling
-      hazardBox.classList.add('hidden');
-      banner.classList.add('hidden');
-      card.className = 'bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5 text-slate-800';
-      screenBox.className = 'text-center py-4 bg-slate-50 rounded-2xl border border-slate-200';
-      connPill.textContent = 'CONNECTED - TLS Secure';
-      connPill.className = 'text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0';
-      document.getElementById('device-mode').textContent = 'Heating Auto Mode';
-      document.getElementById('device-mode').className = 'text-xs font-bold uppercase tracking-wider text-blue-600';
-      document.getElementById('device-subtext').textContent = 'Status: Normal Operation';
-      document.getElementById('device-subtext').className = 'text-xs text-slate-500';
-
-      // Legitimate Host 1 "Raise Hand" Command
-      if (state.attack === 'host_raise_hand') {
-        if (currentRole === 'classmate') body.classList.add('state-raise-hand');
-        banner.className = 'rounded-2xl p-6 font-black text-2xl text-center shadow-lg bg-amber-500 text-white border-2 border-amber-600 animate-bounce';
-        banner.textContent = '✋ RAISE YOUR HAND NOW!';
-        banner.classList.remove('hidden');
-        document.getElementById('device-mode').textContent = 'HOST COMMAND RECEIVED';
-        document.getElementById('device-temp').textContent = '✋';
-        document.getElementById('device-subtext').textContent = 'Please raise your hand in class!';
-      }
-
-      // HACKED STATES — Show Cartoony Hazardous Warning & HACKED Status!
-      if (state.isHacked) {
-        hazardBox.classList.remove('hidden');
-
-        // Set Device Status Pill to Cartoony Hazardous "HACKED"
-        connPill.innerHTML = '☢️ STATUS: HACKED! ⚠️';
-        connPill.className = 'text-xs font-black px-3 py-1 rounded-full bg-yellow-300 text-slate-900 border-2 border-slate-900 shadow-[2px_2px_0px_#111827] animate-pulse shrink-0';
-
-        // Highlight screen box with hazard border
-        screenBox.className = 'text-center py-4 bg-yellow-50 rounded-2xl border-4 border-slate-900 shadow-[4px_4px_0px_#111827]';
-        document.getElementById('device-mode').className = 'text-xs font-black uppercase tracking-wider text-red-600';
-        document.getElementById('device-subtext').className = 'text-xs font-extrabold text-red-700';
-
-        if (state.attack === 'raise_hand') {
-          if (currentRole === 'classmate') body.classList.add('state-raise-hand');
-          hazardTitle.textContent = '✋ RAISE YOUR HAND NOW! ✋';
-          hazardDetail.textContent = '☢️ HACKED COMMAND INJECTION — OBEY THE HACKER!';
-          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED (COMMAND INJECTED)';
-          document.getElementById('device-temp').textContent = '✋';
-          document.getElementById('device-subtext').textContent = '⚠️ HACKED: Mandatory Raise Hand Triggered!';
-        } else if (state.attack === 'creds') {
-          hazardTitle.textContent = '⚠️ HAZARD: DEVICE HACKED! ⚠️';
-          hazardDetail.textContent = 'BREACHED: Default Credentials (admin/admin) Exploited!';
-          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED (ADMIN/ADMIN BREACH)';
-          document.getElementById('device-temp').textContent = '☢️';
-          document.getElementById('device-subtext').textContent = '⚠️ DANGER: Hacker Logged In via Default Password!';
-        } else if (state.attack === 'overheat') {
-          if (currentRole === 'classmate') body.classList.add('state-overheat');
-          hazardTitle.textContent = '🔥 CRITICAL OVERHEAT: 99°C 🔥';
-          hazardDetail.textContent = '☢️ HAZARD WARNING: THERMOSTAT HACKED TO MAXIMUM!';
-          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED — CRITICAL OVERHEAT: 99°C';
-          document.getElementById('device-subtext').textContent = '⚠️ HAZARDOUS OVERHEAT! Heating Locked at 99°C!';
-        } else if (state.attack === 'botnet') {
-          if (currentRole === 'classmate') body.classList.add('state-botnet');
-          card.className = 'bg-black border-4 border-emerald-500 rounded-2xl p-6 shadow-lg space-y-5 text-emerald-400 font-mono';
-          screenBox.className = 'text-center py-4 bg-zinc-950 rounded-2xl border-2 border-emerald-500';
-          hazardTitle.textContent = '💀 HIJACKED BOTNET NODE #042 💀';
-          hazardDetail.textContent = '☣️ BIOHAZARD: ENLISTED IN MIRAI DDOS SWARM!';
-          document.getElementById('device-mode').textContent = '☢️ STATUS: HACKED — HIJACKED BOTNET NODE #042';
-          document.getElementById('device-mode').className = 'text-xs font-black uppercase tracking-wider text-emerald-400';
-          document.getElementById('device-temp').className = 'text-5xl font-extrabold text-emerald-400 my-2 font-mono';
-          document.getElementById('device-temp').textContent = 'BOT#042';
-          document.getElementById('device-subtext').className = 'text-xs font-bold text-emerald-500';
-          document.getElementById('device-subtext').textContent = '⚠️ HACKED: Sending DDoS packets to target...';
-        }
-      } else {
-        document.getElementById('device-temp').className = 'text-6xl font-extrabold text-slate-900 my-2 font-mono';
-      }
-
-      // 2. Update Host 1 View
-      document.getElementById('host1-temp-stat').textContent = `${state.temp}°C`;
-      const secStat = document.getElementById('host1-sec-stat');
-      const patchBtn = document.getElementById('btn-patch-toggle');
-      const host1HackedBanner = document.getElementById('host1-hacked-banner');
-
-      if (state.patched) {
-        host1HackedBanner.classList.add('hidden');
-        secStat.textContent = 'Patched & Secure';
-        secStat.className = 'text-lg font-bold text-emerald-600';
-        patchBtn.textContent = 'Security Patch Active (Click to Disable)';
-        patchBtn.className = 'w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-sm transition';
-      } else if (state.isHacked) {
-        host1HackedBanner.classList.remove('hidden');
-        secStat.textContent = '☢️ HACKED!';
-        secStat.className = 'text-lg font-black text-red-600 animate-pulse';
-        patchBtn.textContent = 'Apply Security Patch / Change Defaults';
-        patchBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition';
-      } else {
-        host1HackedBanner.classList.add('hidden');
-        secStat.textContent = 'Unpatched';
-        secStat.className = 'text-lg font-bold text-amber-600';
-        patchBtn.textContent = 'Apply Security Patch / Change Defaults';
-        patchBtn.className = 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition';
-        document.getElementById('hacker-blocked-alert').classList.add('hidden');
-      }
-    }
-
-    // --- Helpers ---
-    function animateIoTSteps() {
-      const ids = ['step-1', 'step-2', 'step-3', 'step-4'];
-      ids.forEach((id, i) => {
-        setTimeout(() => {
-          ids.forEach(x => document.getElementById(x).classList.remove('step-active'));
-          document.getElementById(id).classList.add('step-active');
-        }, i * 220);
-      });
-      setTimeout(() => {
-        ids.forEach(x => document.getElementById(x).classList.remove('step-active'));
-      }, 1100);
-    }
-
-    function vibrate(pattern) {
-      if ('vibrate' in navigator) {
-        try { navigator.vibrate(pattern); } catch (e) {}
-      }
-    }
-
-    function logEvent(msg) {
-      document.getElementById('device-last-event').textContent = msg;
-      const box = document.getElementById('host1-log');
-      const div = document.createElement('div');
-      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
-      box.prepend(div);
-    }
-
-    function logHacker(msg) {
-      const box = document.getElementById('hacker-log');
-      const div = document.createElement('div');
-      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-
-    function toggleQrModal(show) {
-      document.getElementById('modal-qr').classList.toggle('hidden', !show);
-    }
-  </script>
+  // ---------- Boot ----------
+  function fatal(title, text) {
+    document.querySelector('main').innerHTML = '';
+    const box = el('div', 'fatal'); box.append(el('h1', '', title), el('p', 'mute', text));
+    document.querySelector('main').appendChild(box);
+  }
+  async function boot() {
+    mountHats();
+    if (!window.crypto || !crypto.subtle) return fatal('Open the secure link', 'This demo checks digital signatures, which browsers only allow on https:// pages. Open the deployed link instead of an http:// address.');
+    if (!V()) return fatal('Key vault missing', 'vault.js was not found. Run  node tools/make-vault.mjs  and deploy the file it creates.');
+    $('in-name').value = store.get('name') || '';
+    setSoundLabel();
+    // The form works immediately; joining waits only for the libraries and keys to finish loading.
+    let ready; const readyP = new Promise((r) => { ready = r; });
+    $('login-form').addEventListener('submit', (e) => { e.preventDefault(); const btn = $('btn-join'); btn.disabled = true; readyP.then(() => { btn.disabled = false; return onLogin(e); }); });
+    $('in-room').addEventListener('change', (e) => connectRoom(cleanRoom(e.target.value) || 'IOT-DEMO'));
+    const preview = () => { const n = cleanName($('in-name').value); $('av-preview').textContent = n ? avatar(n) : '🙂'; $('av-hint').textContent = n ? `You will appear as ${avatar(n)} ${n}` : 'Type your name to get your avatar'; };
+    $('in-name').addEventListener('input', preview); preview();
+    const [haveMqtt] = await Promise.all([loadScript(MQTT_SRC, () => typeof mqtt !== 'undefined'), loadScript(QR_SRC, () => typeof qrcode !== 'undefined')]);
+    PUB = { host: await importPub(V().host.pub), hacker: await importPub(V().hacker.pub) };
+    connectRoom(room);
+    ready();
+    if (!haveMqtt) toast('Could not load the MQTT library. Only tabs in this browser will sync.', 'bad');
+    setInterval(heartbeat, 4000);
+    if (DEBUG) window.__iot = { S, devices, hands, links, pkLog, stats, ME, sendCmd, lastTs };
+    render();
+  }
+  boot();
+})();
+</script>
 </body>
 </html>
