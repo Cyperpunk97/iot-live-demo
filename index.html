@@ -363,6 +363,30 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
 @keyframes sparkFly{0%{transform:translate(0,0) rotate(0) scale(.4);opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 150px)) rotate(var(--r)) scale(1);opacity:0}}
 .term .houdini{color:#9be7ff}
 
+/* ---------- Houdini talks: speech bubbles ---------- */
+.magic-card{width:min(94vw,860px)}
+.talk{display:flex;flex-direction:column;align-items:center;gap:20px;margin-bottom:8px}
+.talk .hat-wrap{width:min(46vw,230px);flex:none;margin:0}
+.say{--say-b:#ffd45e;position:relative;display:grid;gap:7px;width:min(90vw,440px);padding:14px 18px;text-align:left;
+  background:#0b0c11;border:2px solid var(--say-b);border-radius:18px;color:#fff4d1;font-size:clamp(15px,3.7vw,20px);line-height:1.35;box-shadow:0 10px 36px #000a}
+.say::before{content:"";position:absolute;left:50%;top:-10px;width:16px;height:16px;margin-left:-8px;background:#0b0c11;
+  border-left:2px solid var(--say-b);border-top:2px solid var(--say-b);transform:rotate(45deg)}
+.say-line{opacity:0;transform:translateY(8px) scale(.97);transition:opacity .35s,transform .35s}
+.say-line.in{opacity:1;transform:none}
+.say-line.final{color:var(--say-b);font-weight:600}
+@media (min-width:700px){
+  .talk{flex-direction:row;gap:30px}
+  .talk .say::before{left:-10px;top:46px;margin:0;transform:rotate(-45deg);border-top:0;border-bottom:2px solid var(--say-b)}
+}
+.say.mini{width:auto;margin:10px 0 2px;padding:9px 12px;border-radius:12px;font-size:13.5px;--say-b:#ffd45e80;box-shadow:none}
+.say.mini::before{left:34px;margin-left:0}
+.kick .say{width:min(92vw,440px);background:#04160f;--say-b:#3ddc97}
+.kick .say::before{background:#04160f}
+.kick .say-line.final{color:#9be7ff}
+.talking .hd-body{transform-box:fill-box;transform-origin:50% 92%;animation:talk .34s ease-in-out infinite}
+@keyframes talk{50%{transform:translateY(-5px) scale(1.025,.98)}}
+@media (prefers-reduced-motion:reduce){.talking .hd-body{animation:none}.say-line{transition:none}}
+
 /* ---------- Kicked out (hacker screen) ---------- */
 .kick{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:radial-gradient(closest-side at 50% 40%,#0e5a41,#03150f)}
 .kick-box{text-align:center;max-width:460px;display:grid;gap:10px;justify-items:center}
@@ -406,6 +430,7 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 }
+.talk{position:relative;z-index:2}
 </style>
 </head>
 <body data-role="login" data-phase="normal">
@@ -626,6 +651,7 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
                   <p>Kicks the intruder out and makes every device obey only your signed commands.</p>
                 </div>
               </div>
+              <div id="hd-say" class="say mini" aria-live="polite"></div>
               <div class="row"><button id="btn-houdini" class="btn good" data-act="houdini-toggle">🎩 Activate Houdini</button></div>
             </div>
             <div class="cmd">
@@ -727,18 +753,19 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
     <div class="kick-stage" aria-hidden="true"><div class="kick-hat" data-hat data-look="right"></div><span class="flyer">🕵️</span><i class="poof"></i></div>
     <h2>Kicked out by</h2>
     <svg class="hd-word" viewBox="0 0 440 104" role="img" aria-label="Houdini"><title>Houdini</title><text x="220" y="80" text-anchor="middle">HOUDINI</text></svg>
-    <p>The owner called Houdini. You are off the network and your commands are ignored.</p>
+    <div id="kick-say" class="say" aria-live="polite"></div>
     <button class="btn primary lg" data-act="sneak">Sneak back in</button>
-    <p class="tiny" style="opacity:.7">Houdini will still ask every command for the owner’s signature.</p>
   </div>
 </div>
 
-<div id="magic" class="magic hidden" aria-hidden="true">
+<div id="magic" class="magic hidden" role="status">
   <div class="magic-card">
-    <div class="hat-wrap" data-hat data-look="show"></div>
+    <div class="talk">
+      <div class="hat-wrap" data-hat data-look="show"></div>
+      <div id="magic-say" class="say"></div>
+    </div>
     <div id="magic-burst" class="burst"></div>
     <svg class="hd-word" viewBox="0 0 440 104" role="img" aria-label="Houdini"><title>Houdini</title><text x="220" y="80" text-anchor="middle">HOUDINI</text></svg>
-    <div id="magic-sub" class="magic-sub"></div>
   </div>
 </div>
 <div id="confetti" class="confetti" aria-hidden="true"></div>
@@ -1109,7 +1136,7 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
       devices.set(m.id, d);
       const nowActive = isIntruder(d) && !d.kick;
       if (!wasActive && nowActive && d.id !== CLIENT_ID) intruderSpotted(d);
-      if (wasActive && !nowActive && d.kick) d.kickedAt = Date.now();
+      if (wasActive && !nowActive && d.kick) { d.kickedAt = Date.now(); kicked.add(d.name); }
     }
     scheduleRender();
   }
@@ -1164,6 +1191,7 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
     magic: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'triangle', 0.07, i * 0.1)); tone(1568, 0.5, 'sine', 0.04, 0.45); tone(2093, 0.4, 'sine', 0.03, 0.62); },
     intruder: () => { tone(880, 0.14, 'square', 0.04); tone(660, 0.14, 'square', 0.04, 0.16); tone(440, 0.3, 'sawtooth', 0.045, 0.32); },
     kick: () => { tone(140, 0.18, 'square', 0.08); tone(90, 0.3, 'sawtooth', 0.07, 0.1); },
+    blip: () => tone(880, 0.05, 'square', 0.025),
     cheer: () => { tone(659, 0.1); tone(784, 0.1, 'sine', 0.07, 0.09); tone(988, 0.1, 'sine', 0.07, 0.18); tone(1319, 0.28, 'sine', 0.07, 0.27); },
   };
   const sound = (k) => { try { SND[k](); } catch {} };
@@ -1231,12 +1259,58 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
   const GOLD = ['#fff3bf', '#ffd45e', '#f6b13b', '#ffffff', '#ff8794'];
   const PARTY = ['#ffd400', '#3ddc97', '#5cc8ff', '#ffffff', '#ff7ad9', '#a78bfa'];
   const confetti = () => burst($('confetti'), 46, PARTY, 240);
+  // ---------- Houdini says what he is doing ----------
+  const sayTimers = new Map();
+  const kicked = new Set();                 // names of intruders Houdini has kicked out
+  const intruderNames = () => ME.role === 'hacker' ? [ME.name] : [...devices.values()].filter((d) => isIntruder(d) && !d.kick).map((d) => d.name);
+  const nameList = (ns) => (ns.length ? ns.join(' and ') : 'the intruder');
+  function say(id, lines, o = {}) {
+    const box = $(id); if (!box) return 0;
+    (sayTimers.get(id) || []).forEach(clearTimeout);
+    const step = o.step || 850, timers = [];
+    box.textContent = ''; box.classList.remove('hidden');
+    const rows = lines.map((ln) => { const d = el('div', 'say-line' + (ln.cls ? ' ' + ln.cls : ''), ln.t); box.appendChild(d); return d; });
+    const hats = o.hat ? [...document.querySelectorAll(o.hat)] : [];
+    hats.forEach((h) => h.classList.add('talking'));
+    rows.forEach((d, i) => timers.push(setTimeout(() => { d.classList.add('in'); sound('blip'); if (o.log) hostLog(`🎩 Houdini: ${lines[i].t}`, 'good'); }, 250 + i * step)));
+    const total = 250 + lines.length * step;
+    timers.push(setTimeout(() => hats.forEach((h) => h.classList.remove('talking')), total));
+    sayTimers.set(id, timers);
+    return total;
+  }
+  const guardScript = (ns) => ns.length ? [
+    { t: 'Houdini on duty. Checking every device on the network…' },
+    { t: `Unknown device found: ${nameList(ns)}. 🕵️` },
+    { t: 'Its commands are signed with the wrong key, not the owner’s. ❌' },
+    { t: `Kicking ${nameList(ns)} out. 🥾 Bye!` },
+    { t: 'From now on only the owner’s signed commands get through. ✅', cls: 'final' },
+  ] : [
+    { t: 'Houdini on duty. Checking every device on the network…' },
+    { t: 'No intruder yet. I will check every command that arrives. 👀' },
+    { t: 'Anything not signed by the owner gets rejected. ❌' },
+    { t: 'And anyone who tries gets kicked out. 🥾' },
+    { t: 'From now on only the owner’s signed commands get through. ✅', cls: 'final' },
+  ];
+  const standDownScript = () => [
+    { t: 'Houdini standing down. 🎩' },
+    { t: 'Devices will obey any signed sender again. ⚠️', cls: 'final' },
+  ];
+  const kickedScript = (name) => [
+    { t: `Hello, ${name}. I am Houdini, the security guard. 🎩` },
+    { t: 'I checked your commands. The signature is not the owner’s. ❌' },
+    { t: 'So I kicked you off the network. 🥾' },
+    { t: 'I still read everything you send. Wrong signature means rejected.', cls: 'final' },
+  ];
   let magicTimer = 0;
-  function showMagic(sub) {
-    const m = $('magic'); $('magic-sub').textContent = sub;
+  function showMagic(lines) {
+    const m = $('magic');
+    const total = say('magic-say', lines, { hat: '#magic .hat-wrap, .hd-mini', log: ME.role === 'host' });
+    const dur = total + 1600;
+    m.style.animationDuration = dur + 'ms';
     m.classList.remove('hidden', 'play'); void m.offsetWidth; m.classList.add('play');
     burst($('magic-burst'), 34, GOLD, 230, true); setTimeout(() => burst($('magic-burst'), 22, GOLD, 280, true), 700);
-    clearTimeout(magicTimer); magicTimer = setTimeout(() => m.classList.add('hidden'), 3400);
+    setTimeout(() => burst($('magic-burst'), 30, GOLD, 260, true), Math.max(900, total - 900));
+    clearTimeout(magicTimer); magicTimer = setTimeout(() => { m.classList.add('hidden'); scheduleRender(); }, dur);
   }
   let flowTimers = [];
   function animateFlow(note) {
@@ -1248,10 +1322,14 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
   }
   function fx(kind, m) {
     if (kind === 'houdini') {
-      if (ME.role === 'hacker') { hkSneaked = false; sendPresence(); sound('kick'); vibrate([200, 80, 200]); tprint(`🎩 Houdini: “You are not on the guest list, ${ME.name}.”`, 'houdini'); }
-      else { showMagic(ME.role === 'host' ? 'The intruder vanished.' : 'The intruder was kicked out. Your device is safe.'); sound('magic'); }
+      const ns = intruderNames();
+      if (ME.role === 'hacker') { hkSneaked = false; sendPresence(); sound('kick'); vibrate([200, 80, 200]); tprint(`🎩 Houdini: “You are not on the guest list, ${ME.name}. I checked your signature: not the owner’s. Out you go.”`, 'houdini'); }
+      else { ns.forEach((n) => kicked.add(n)); showMagic(guardScript(ns)); sound('magic'); }
     }
-    if (kind === 'stand_down' && ME.role === 'hacker') { hkSneaked = false; sendPresence(); }
+    if (kind === 'stand_down') {
+      if (ME.role === 'hacker') { hkSneaked = false; sendPresence(); }
+      else showMagic(standDownScript());
+    }
     if (ME.role !== 'classmate') return;
     const who = (m.role === 'hacker' ? 'Intruder ' : 'Host ') + m.name;
     animateFlow(kind === 'blocked'
@@ -1263,7 +1341,7 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
       case 'telemetry': vibrate(40); sound('ping'); break;
       case 'hand': vibrate([150, 80, 150]); sound('hand'); shake(); break;
       case 'hack': vibrate([250, 100, 250, 100, 250]); sound('alarm'); shake(); break;
-      case 'blocked': vibrate([40, 40]); sound('blocked'); flashBanner('🎩 Houdini blocked the intruder’s command.'); break;
+      case 'blocked': vibrate([40, 40]); sound('blocked'); flashBanner(`🎩 Houdini blocked ${m.name}: ${describe(m)}. Wrong signature.`); break;
       case 'houdini': vibrate([60, 40, 60, 40, 120]); break;
       case 'stand_down': vibrate(50); sound('ping'); break;
     }
@@ -1368,6 +1446,10 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
     setStat('st-rate', String(stats.rxTimes.length)); setStat('st-forged', String(stats.forged));
     $('host-hazard').classList.toggle('hidden', !isHacked() || S.houdini);
     $('btn-houdini').textContent = S.houdini ? 'Stand Houdini down' : '🎩 Activate Houdini';
+    const hs = $('hd-say'), hsTxt = S.houdini
+      ? `On guard. Kicked out: ${kicked.size ? [...kicked].join(', ') : 'nobody yet'}. Commands blocked: ${stats.blocked}.`
+      : 'Off duty. Call me and I will kick out anyone who is not the owner.';
+    if (hs.dataset.txt !== hsTxt) { hs.dataset.txt = hsTxt; hs.textContent = ''; hs.appendChild(el('div', 'say-line in', hsTxt)); }
     $('btn-houdini').className = 'btn ' + (S.houdini ? '' : 'good');
     $('btn-debrief').textContent = S.debrief ? 'Hide debrief' : 'Show debrief';
     const simBtn = document.querySelector('[data-act="sims-add"]'); simBtn.textContent = sims.length ? 'Remove practice devices' : '+5 practice devices';
@@ -1462,11 +1544,15 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
     hostLog(`Telemetry: ${acks.length} devices answered. Average ${t.toFixed(1)}°C, average round trip ${Math.round(r)} ms.`, 'good');
   }
 
+  let kickSaid = false;
   function renderHacker(list) {
     const owned = list.filter((d) => d.st === 'hacked').length, rtt = avgRtt(list);
     setStat('hk-targets', String(list.length)); setStat('hk-owned', String(owned)); setStat('hk-blocked-n', String(stats.blocked)); setStat('hk-rtt', rtt == null ? '–' : String(rtt));
     $('hk-blocked').classList.toggle('hidden', !S.houdini || intruderKicked());
-    $('kick').classList.toggle('hidden', !intruderKicked());
+    const kk = intruderKicked();
+    $('kick').classList.toggle('hidden', !kk);
+    if (kk && !kickSaid) { kickSaid = true; say('kick-say', kickedScript(ME.name), { step: 900, hat: '#kick .kick-hat' }); }
+    if (!kk) kickSaid = false;
     const sn = $('sniff'), items = pkLog.filter((p) => p.type !== 'state').slice(-25).reverse();
     const sig = items.map((p) => p.t + p.type + p.ok).join();
     if (sn.dataset.sig === sig) return;
@@ -1504,7 +1590,7 @@ body[data-phase="defended"] .hd-mini{animation:hatBob 2.8s ease-in-out infinite}
       if (!acks.length) tprint('[!] No device answered. Is anyone connected?', 'warn');
       else if (blocked) {
         tprint(`[-] ${blocked} of ${acks.length} devices rejected the command. The signature is not the owner's.`, 'bad');
-        tprint(`🎩 Houdini: “Nice try, ${ME.name}. Your signature is not on my list.”`, 'houdini'); sound('blocked');
+        tprint(`🎩 Houdini: “Nice try, ${ME.name}. I checked your signature: not the owner’s. Rejected.”`, 'houdini'); sound('blocked');
       }
       else tprint(`${sc.ok}  ${acks.length} devices, average round trip ${avg} ms`, 'ok');
     } finally {
