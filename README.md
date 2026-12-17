@@ -23,7 +23,9 @@ The whole interface changes colour with the phase: blue, hazard yellow, green. T
 
 ### Meet Houdini
 
-Houdini is a top-hat character with a red band and a gold marquee wordmark, drawn in code (no image files). His eyes blink and follow your mouse on the host screen. When the host calls him, he drops in under a spotlight, looks around, winks, pours out gold stars and shows his name. The intruder then sees him on the kick screen, watching them fly away. The wordmark uses the Rye font (SIL Open Font License), included in `vendor/fonts/`.
+Houdini is a top-hat character with a red band and a gold marquee wordmark, drawn in code (no image files). His eyes blink and follow your mouse on the host screen. When the host calls him, he drops in under a spotlight, looks around, winks, pours out gold stars and shows his name. The intruder then sees him on the kick screen, watching them fly away. Houdini explains himself. When the host calls him, a speech bubble walks the whole class through what he is doing, one line at a time: checking the devices, finding the unknown device by name, seeing that its signature is not the owner's, kicking it out, and promising that only signed owner commands get through. The intruder gets their own bubble on the kick screen, the host's activity log repeats each line, and the Houdini card on the host screen keeps a running tally of who he kicked out and how many commands he blocked. Later blocked commands get a one-line explanation on the phones and in the hacker's terminal.
+
+The wordmark uses the Rye font (SIL Open Font License), included in `vendor/fonts/`.
 
 ### Made to be fun
 
